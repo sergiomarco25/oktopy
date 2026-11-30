@@ -56,13 +56,14 @@ def read_store(db):
     knowledge from a claim store."""
     con = sqlite3.connect(db)
     q = lambda s: pd.read_sql(s, con)  # noqa: E731
-    claims = q("""SELECT claim_id id, paper, source_dataset ds, statement, quote, location, organisms, organism_ids,
+    rob = ", robustness" if "robustness" in [r[1] for r in con.execute("PRAGMA table_info('claim')")] else ""
+    claims = q(f"""SELECT claim_id id, paper, source_dataset ds, statement, quote, location, organisms, organism_ids,
                   organism_note, sample_type, region_asserted, regions, region_ids, region_groups, cell_types,
                   cell_type_ids, cell_state, assay, assay_id, subject_kind, subject, predicate, direction, contrast,
                   contrast_kind, case_group, reference_group, comparison_raw, claim_type, centrality,
                   unit_of_analysis, reported_stat, method, genes, needs_review, context_text, evidence_text, tier,
                   rank, themes, verdict, certainty, rating, family, start, k_cohorts, est, lo, hi, i2, concordance,
-                  z_comb, detect, donors, rob, inconsistency, indirectness, imprecision, dependence, upgrade, reasons,
+                  z_comb, detect, donors, rob, inconsistency, indirectness, imprecision, dependence{rob}, upgrade, reasons,
                   not_assessed, scope_tested, scope_held, caveats, origin, analysis_script, analysis_results,
                   analysis_date, notes FROM claim""")
     claims["rank"] = pd.to_numeric(claims["rank"], errors="coerce")

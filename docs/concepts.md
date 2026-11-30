@@ -130,8 +130,8 @@ may share donors).
 
 ## 7. Robustness and the method multiverse
 
-The verdict rests on one primary method per task. oktopy checks that choice in three ways, none of which changes a
-verdict today:
+The verdict rests on one primary method per task. oktopy checks that choice in the ways below. None of them changes a
+verdict; the multiverse can lower certainty where a project switches it on:
 
 - **Method registry** (`oktopy registry`, `src/oktopy/methods.toml`): for every task (DE case-control, DE along the
   stage, small and large gene sets, composition, author labels, ...) the methods that could run, ranked into tiers
@@ -146,6 +146,12 @@ verdict today:
   primary (limma-voom, DESeq2, Wilcoxon or Spearman per gene; camera and the covariate-adjusted donor score for sets;
   propeller for composition). A method counts in a dataset only after passing the same shuffled-label check there.
   `results/multiverse/agreement.tsv` lists, per claim and dataset, whether the methods agree with the primary.
+- **Robustness in the rating** (`[rating] robustness = true`, rules 2.1.0): certainty drops one level when a calibrated
+  method asking the primary's question reproduces the claim in none of the datasets where the primary does, and risk
+  of bias drops when most of the weight comes from datasets whose contrast is confounded with age (|r| ≥ 0.5) and
+  where the covariate-adjusted donor score loses the reproduction. camera is reported, never counted; a method that
+  reproduces what the primary does not never raises anything. Compare verdicts with and without the switch before
+  turning it on.
 
 ## 8. The store and how it is served
 

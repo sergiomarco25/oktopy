@@ -1,7 +1,7 @@
 """Method multiverse (phase 7b): claims re-tested with the sensitivity methods of the method registry
 (oktopy/methods.toml) beside their primary, after each method has had the same shuffled-label check as the
-primaries. Writes only to results/multiverse/; no verdict, store or atlas output changes (how disagreement between
-methods counts is rating version 3, phase 7d).
+primaries. Writes only to results/multiverse/. Its agreement table enters the rating only where a project sets
+`[rating] robustness = true` (oktopy.rating, claims/RATING.md section 4: robustness domain, age confounding).
 
   oktopy multiverse sets DATASET...
       the gene sets the donor score receives in each fit, recorded from a dry re-test run: <dataset>/sets.tsv (camera)
@@ -14,7 +14,8 @@ methods counts is rating version 3, phase 7d).
   oktopy multiverse all DATASET...
       every step above for each dataset, each in its own process (the workflow's multiverse rule runs this)
   oktopy multiverse summary
-      calibration_summary.tsv, agreement.tsv (claim x dataset rows), agreement_summary.tsv, edger_refit_check.tsv
+      calibration_summary.tsv, agreement.tsv (claim x dataset rows), agreement_summary.tsv, edger_refit_check.tsv,
+      confounding.tsv (correlation of each contrast with age, per dataset; also the age_r column of agreement.tsv)
 
 Methods (registry ids):
   edger_ql             the primary DE model refitted: fit must reproduce the DE cache; null adds the stage (edger_ql)
@@ -54,6 +55,10 @@ METHODS = {
     "camera": "set", "donor_score": "set", "donor_score_adjusted": "set", "propeller": "composition",
 }
 SENSITIVITY = ["limma_voom", "deseq2", "wilcoxon", "camera", "donor_score_adjusted", "propeller"]
+# Sensitivity methods that ask the primary's question, so the rating's robustness domain counts them. camera asks
+# whether the claim's genes change more than the rest of the transcriptome (competitive), a different question: it
+# is reported in agreement.tsv and never counted. Kept equal to oktopy.rating.SAME_QUESTION (tests check it).
+SAME_QUESTION = ["limma_voom", "deseq2", "wilcoxon", "donor_score_adjusted", "propeller"]
 LABELS = {"camera": "camera (limma-voom, inter-gene correlation estimated)",
           "donor_score_adjusted": "donor score, linear model with covariates"}
 
@@ -461,6 +466,46 @@ def calibration_rows(ds):
 
 # ------------------------------------------------------------------------------------------------ agreement
 
+def confounding(ds):
+    """Pearson correlation of each contrast with age among the donors it compares, from the DE cache's unit table
+    (one row per donor): the case indicator (point-biserial r) for group contrasts, the stage for the stage contrast.
+    The rating's age-confounding flag reads it (claims/RATING.md section 4)."""
+    from oktopy import retest as rt
+    from oktopy.contrasts import stage_value
+    ut = rt.unit_table(ds)
+    if ut is None or "age" not in ut:
+        return []
+    donor = ut["donor"] if "donor" in ut else pd.Series(ut.index.str.split("|").str[0], index=ut.index)
+    age = pd.to_numeric(ut["age"], errors="coerce")
+    rows = []
+
+    def add(contrast, x):
+        d = pd.DataFrame({"donor": donor, "x": x, "age": age}).dropna().groupby("donor").first()
+        if len(d) >= 4 and d.x.nunique() > 1 and d.age.std() > 0:
+            rows.append({"dataset": ds, "contrast": contrast, "age_r": float(np.corrcoef(d.x, d.age)[0, 1]),
+                         "n_donors": len(d)})
+
+    for con in ut.columns:
+        g = ut[con].fillna("").astype(str)
+        if g.isin(["case", "ref"]).any() and g.isin(["case", "ref", ""]).all():
+            add(con, g.map({"case": 1.0, "ref": 0.0}))
+    st = stage_value(ut)
+    if st.notna().any():
+        add(rt.STAGE_CONTRAST, st.astype(float))
+    return rows
+
+
+def age_r_of(conf):
+    """(dataset, contrast) -> age_r; a combined contrast (A+B) takes the component with the largest |r|."""
+    look = {(r["dataset"], r["contrast"]): r["age_r"] for r in conf}
+
+    def get(ds, contrast):
+        rs = [look.get((ds, c)) for c in str(contrast).split("+")]
+        rs = [r for r in rs if r is not None and np.isfinite(r)]
+        return max(rs, key=abs) if rs else np.nan
+    return get
+
+
 def agreement():
     rows = []
     for method in SENSITIVITY:
@@ -524,6 +569,12 @@ def summary():
                          ["genes", "classes", "2-4 genes"], "5+ genes")
         keys = set(zip(ok.dataset, ok.method, ok.test, ok.kind))
         ag["method_calibrated"] = [(d, m, t, k) in keys for d, m, t, k in zip(ag.dataset, ag.method, test, kind)]
+    conf = [r for ds in (sorted(ag.dataset.unique()) if len(ag) else []) for r in confounding(ds)]
+    pd.DataFrame(conf, columns=["dataset", "contrast", "age_r", "n_donors"]).round(4).to_csv(
+        OUT / "confounding.tsv", sep="\t", index=False)
+    if len(ag):
+        get = age_r_of(conf)
+        ag["age_r"] = [get(d, c) for d, c in zip(ag.dataset, ag.contrast)]
     ag.to_csv(OUT / "agreement.tsv", sep="\t", index=False)
     if len(ag):
         testable = ag[ag.outcome_method.ne("not_testable")]
@@ -545,7 +596,7 @@ def summary():
     if len(chk):
         print(chk.to_string(index=False))
     print("wrote", OUT / "calibration_summary.tsv", OUT / "agreement.tsv", OUT / "agreement_summary.tsv",
-          OUT / "edger_refit_check.tsv")
+          OUT / "edger_refit_check.tsv", OUT / "confounding.tsv")
     return 0
 
 

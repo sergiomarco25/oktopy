@@ -726,7 +726,8 @@ pages.claim = id => {
 // --- rating panel (oktopy.rating)
 const DOMAINS = [["rob", "Risk of bias", "sorted nuclei, cell-level statistics, confounding"], ["inconsistency", "Inconsistency", "do datasets agree?"],
   ["indirectness", "Indirectness", "tested where and how the claim says?"], ["imprecision", "Imprecision", "enough donors, narrow interval?"],
-  ["dependence", "Dependence", "evidence independent of the claimants?"], ["upgrade", "Upgrades", "large effect, gradient, triangulation"]];
+  ["dependence", "Dependence", "evidence independent of the claimants?"], ["robustness", "Robustness", "do other calibrated methods reproduce it?"],
+  ["upgrade", "Upgrades", "large effect, gradient, triangulation"]];
 function ratingPanel(c) {
   if (!c.verdict) return "";
   const reasons = split((c.reasons || "").replace(/; /g, ";"));
@@ -736,7 +737,7 @@ function ratingPanel(c) {
   return `<section class="card"><div class="sechead"><div><h2>Rating</h2><p>${ratingBadge(c)} <b>${esc(c.verdict)}</b>, ${esc((c.certainty || "").toLowerCase())} certainty · ${esc(eff)}</p></div></div>
   <table><thead><tr><th>Domain</th><th>Effect on certainty</th><th>Reason</th></tr></thead><tbody>
   <tr><td>Starting level</td><td><b>${esc(c.start || "Very low")}</b></td><td class="sub">${c.k_cohorts || 0} independent cohorts with an informative donor-level test (≥ 3 high, 2 moderate, 1 low, none very low)</td></tr>
-  ${DOMAINS.map(([k, n, q]) => { const v = +c[k] || 0; return `<tr><td>${n}<div class="sub">${q}</div></td><td>${v === 0 ? "none" : v > 0 ? `<b style="color:var(--good)">+${v}</b>` : `<b style="color:var(--crit)">${v}</b>`}</td><td class="sub">${esc(why(k) || (v === 0 ? (k === "upgrade" ? "none applied" : "no serious concern") : ""))}</td></tr>`; }).join("")}
+  ${DOMAINS.filter(([k]) => k !== "robustness" || c.robustness !== undefined).map(([k, n, q]) => { const v = +c[k] || 0; return `<tr><td>${n}<div class="sub">${q}</div></td><td>${v === 0 ? "none" : v > 0 ? `<b style="color:var(--good)">+${v}</b>` : `<b style="color:var(--crit)">${v}</b>`}</td><td class="sub">${esc(why(k) || (v === 0 ? (k === "upgrade" ? "none applied" : "no serious concern") : ""))}</td></tr>`; }).join("")}
   <tr><td>Final certainty</td><td><b>${esc(c.certainty)}</b> ${certDots(c.certainty)}</td><td class="sub">Not yet assessed: ${esc(c.not_assessed || "")}</td></tr></tbody></table>
   ${c.scope_tested ? `<h3>Scope of validity</h3><div class="sub">Tested in: ${esc(c.scope_tested)}<br>In the claimed direction in: ${esc(c.scope_held || "none")}${c.caveats ? `<br>Caveat: ${esc(c.caveats)}` : ""}</div>` : ""}</section>`;
 }

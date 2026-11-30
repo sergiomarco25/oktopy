@@ -473,6 +473,8 @@ def main():
     rcols = ["verdict", "certainty", "rating", "family", "start", "k_cohorts", "est", "lo", "hi", "i2", "concordance",
              "z_comb", "detect", "donors", "rob", "inconsistency", "indirectness", "imprecision", "dependence", "upgrade",
              "reasons", "not_assessed", "scope_tested", "scope_held", "caveats"]
+    if "robustness" in rating:  # rating with [rating] robustness = true (claims/RATING.md 2.1.0)
+        rcols.insert(rcols.index("dependence") + 1, "robustness")
     full = full.merge(rating[["claim_id"] + [c for c in rcols if c in rating]], on="claim_id", how="left")
     for c in rcols:  # not rated yet: the columns exist, empty
         if c not in full:
