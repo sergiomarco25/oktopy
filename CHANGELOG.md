@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-11-30)
 
 Rating rules 2.1.0: the method multiverse can lower certainty, never change a verdict. Opt-in per project with
 `[rating] robustness = true`; without it every rating is that of 2.0.0 (and records 2.0.0).
