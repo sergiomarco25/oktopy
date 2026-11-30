@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 (2026-11-30)
+
+- `oktopy perturb` no longer stops on a dataset without DE fits, whose stored re-tests have no z column.
+
 ## 0.3.0 (2026-11-30)
 
 - `oktopy perturb DATASET...|summary` (phase 7c, report only; `results/perturbation/`): each donor-score and
