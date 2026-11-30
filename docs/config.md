@@ -71,6 +71,7 @@ file system all nodes can read; keep the project folder (config, claims, code) i
 | `enriched_sort` | datasets of sorted nuclei or cells, whose composition is not tissue composition |
 | `shared_banks`, `shared_bank_caveat` | datasets that may share donors (a caveat on the rating, not merged) |
 | `not_assessed` | what the rating does not assess, stated on every rating |
+| `robustness` | `true` lets the method multiverse lower certainty: the robustness domain and the age-confounding flag (`claims/RATING.md` 2.1.0, section 4). Needs `results/multiverse/agreement.tsv`; default `false` (rules 2.0.0) |
 
 ### `[atlas]` (all optional)
 `title`, `headline`, `lead`, `crumb` (page wording; default the project's title and description), `disease`,

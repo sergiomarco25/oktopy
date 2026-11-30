@@ -22,6 +22,15 @@ Evidence families
            verdict uses detection across datasets (weighted Stouffer of oriented z and the share detecting it).
 Thresholds are initial values and are collected in THRESH for the sensitivity analysis.
 
+Robustness (opt-in, `[rating] robustness = true`; rules 2.1.0): the method multiverse's agreement table
+(results/multiverse/agreement.tsv, `oktopy multiverse summary`) lowers certainty, never changes a verdict:
+  robustness  -1 when a sensitivity method that asks the primary's question and passed its shuffled-label check
+              reproduces the claim in none of the datasets where the primary reproduces it (and where it was checked)
+  risk of bias a test is flagged "confounded with age" when its contrast correlates with age (|r| >= confound_r) and
+              the covariate-adjusted donor score loses its reproduction; > 50% of weight flagged -> -1
+Gains (a method reproducing what the primary does not) never raise anything; camera is never counted.
+Without the switch the rules are those of 2.0.0 and every row records 2.0.0.
+
 Usage: oktopy rating [--db claim_store.sqlite] [--out folder]
      (defaults: the configured store and claims/store/; the release builder re-rates a public store with --db/--out)
 """
@@ -39,9 +48,9 @@ ROOT = cfg.REPO
 
 DB = cfg.STORE_DB
 OUT = ROOT / "claims" / "store"
-RATING_VERSION = "2.0.0"  # claims/RATING.md; written to every row of claim_rating.tsv
+RATING_VERSION = "2.1.0"  # claims/RATING.md; written to every row of claim_rating.tsv (2.0.0 without robustness)
 THRESH = dict(equiv=0.2, trivial=0.2, important=0.5, large=0.8, i2_serious=0.5, i2_very=0.75, conc_serious=0.7,
-              conc_very=0.6, donors_ois=200, donors_min=30, weight_major=0.5, detect_supported=2 / 3)
+              conc_very=0.6, donors_ois=200, donors_min=30, weight_major=0.5, detect_supported=2 / 3, confound_r=0.5)
 LEVELS = ["Very low", "Low", "Moderate", "High"]
 # project facts ([rating] and [claims] of the config file)
 EFFECT_T = set(cfg.RATING.get("effect_templates", []))
@@ -52,6 +61,54 @@ SHARED_BANK = {k: set(v) for k, v in cfg.RATING.get("shared_banks", {}).items()}
 SHARED_CAVEAT = cfg.RATING.get("shared_bank_caveat", "{dataset} may share donors with {others} (not verified)")
 NOT_ASSESSED = cfg.RATING.get("not_assessed", "")
 PAPER_TO_DATASET = cfg.PAPER_TO_DATASET
+# robustness domain and age-confounding flag from the method multiverse (off unless the project switches it on)
+ROBUSTNESS = bool(cfg.RATING.get("robustness", False))
+AGREEMENT_F = cfg.RESULTS / "multiverse" / "agreement.tsv"
+SAME_QUESTION = ["limma_voom", "deseq2", "wilcoxon", "donor_score_adjusted", "propeller"]  # = multiverse.SAME_QUESTION
+METHOD_NAMES = {"limma_voom": "limma-voom", "deseq2": "DESeq2", "wilcoxon": "Wilcoxon",
+                "donor_score_adjusted": "the covariate-adjusted donor score", "propeller": "propeller"}
+AGREE = {}  # claim id -> agreement rows that count (filled by load_agreement)
+
+
+def load_agreement(path=None):
+    """Rows of the multiverse agreement table that can lower certainty: methods asking the primary's question, run
+    and calibrated in that dataset, on test rows the primary reproduced. Fills AGREE (claim id -> rows)."""
+    f = Path(path) if path else AGREEMENT_F
+    if not f.is_file():
+        raise SystemExit(f"[rating] robustness = true needs {f} (run `oktopy multiverse summary` first)")
+    a = pd.read_csv(f, sep="\t", dtype={"variant": str})
+    need = {"method", "claim_id", "dataset", "variant", "outcome_primary", "outcome_method", "method_calibrated"}
+    if need - set(a.columns):
+        raise SystemExit(f"{f} lacks {sorted(need - set(a.columns))} (re-run `oktopy multiverse summary`)")
+    a["variant"] = a.variant.fillna("")
+    if "age_r" not in a:
+        a["age_r"] = np.nan
+    cal = a.method_calibrated.astype(str).str.lower().eq("true")
+    a = a[a.method.isin(SAME_QUESTION) & cal & a.outcome_method.ne("not_testable") & a.outcome_primary.eq("reproduced")]
+    AGREE.clear()
+    AGREE.update(dict(tuple(a.groupby("claim_id"))))
+    return a
+
+
+def robustness_check(inf, claim_id):
+    """Per method: datasets where the primary reproduces the claim and the method was checked, and whether it kept
+    any of them. Returns (methods that lost everywhere {method: [datasets]}, datasets confounded with age)."""
+    a = AGREE.get(claim_id)
+    if a is None or inf.empty:
+        return {}, set()
+    rated = set(zip(inf.dataset, inf.variant.fillna("").astype(str)))
+    a = a[[(d, v) in rated for d, v in zip(a.dataset, a.variant)]]
+    lost = {}
+    for m, g in a.groupby("method"):
+        kept = g.groupby("dataset").outcome_method.agg(lambda o: o.eq("reproduced").any())
+        if len(kept) and not kept.any():
+            lost[m] = sorted(kept.index)
+    adj = a[a.method.eq("donor_score_adjusted")]
+    conf = set()
+    for d, g in adj.groupby("dataset"):
+        if not g.outcome_method.eq("reproduced").any() and (g.age_r.abs() >= THRESH["confound_r"]).any():
+            conf.add(d)
+    return lost, conf
 
 
 def dl_meta(y, se):
@@ -143,6 +200,8 @@ def rate_claim(c, t, cohort_of, cov):
                z_comb=np.nan, detect=np.nan,
                donors=0, rob=0, inconsistency=0, indirectness=0, imprecision=0, dependence=0, upgrade=0,
                reasons="", not_assessed="", scope_tested="", scope_held="", caveats="")
+    if ROBUSTNESS:  # its own domain column, after dependence
+        out = {k2: v2 for k, v in out.items() for k2, v2 in ([(k, v), ("robustness", 0)] if k == "dependence" else [(k, v)])}
     if inf.empty:
         out["reasons"] = "no informative test; rests on the paper's own analysis" + (
             " at cell level" if "cell" in str(c.unit_of_analysis).lower() else "")
@@ -158,6 +217,9 @@ def rate_claim(c, t, cohort_of, cov):
 
     # ---- per-test flags
     claimed_regions = set(str(c.regions).split(";")) if c.regions else set()
+    lost, confounded = robustness_check(inf, c.claim_id) if ROBUSTNESS else ({}, set())
+    if ROBUSTNESS:  # risk-of-bias flags kept apart from `flag`, which counts towards indirectness
+        inf["rob_flag"] = np.where(inf.dataset.isin(confounded), "confounded with age", "")
     for i, r in inf.iterrows():
         f = []
         if r.role != "source" and r.region_match == "other":
@@ -232,6 +294,13 @@ def rate_claim(c, t, cohort_of, cov):
     if w_bias > THRESH["weight_major"]:
         out["rob"] = -1
         reasons.append(f"risk of bias: {w_bias:.0%} of weight from sorted nuclei")
+    if ROBUSTNESS:
+        w_conf = float(weights[inf["rob_flag"].ne("")].sum())
+        if w_conf > THRESH["weight_major"]:
+            out["rob"] = -1
+            reasons.append(f"risk of bias: {w_conf:.0%} of weight from datasets whose contrast correlates with age "
+                           f"(|r| ≥ {THRESH['confound_r']:g}) and whose reproduction the covariate-adjusted donor "
+                           f"score loses ({', '.join(sorted(inf.dataset[inf.rob_flag.ne('')]))})")
     # ---- inconsistency
     if family == "effect" and len(inf) >= 2:
         i2 = out["i2"]
@@ -285,6 +354,12 @@ def rate_claim(c, t, cohort_of, cov):
     elif w_src > THRESH["weight_major"]:
         out["dependence"] = -1
         reasons.append(f"dependence: {w_src:.0%} of weight from the source cohort")
+    # ---- robustness (opt-in): a same-question method that passed its shuffled-label check loses every reproduction
+    if lost:
+        out["robustness"] = -1
+        reasons.append("robustness: " + "; ".join(
+            f"{METHOD_NAMES.get(m, m)} reproduces the claim in none of the datasets where the primary test does "
+            f"({', '.join(ds)})" for m, ds in sorted(lost.items())))
     caveats = []
     for anchor in sorted(SHARED_BANK):
         shared = sorted(set(inf.dataset) & SHARED_BANK[anchor]) if anchor in set(inf.dataset) else []
@@ -293,7 +368,8 @@ def rate_claim(c, t, cohort_of, cov):
     if caveats:
         out["caveats"] = "; ".join(caveats)
     # ---- upgrades
-    worst = min(out["rob"], out["inconsistency"], out["indirectness"], out["imprecision"], out["dependence"])
+    worst = min(out["rob"], out["inconsistency"], out["indirectness"], out["imprecision"], out["dependence"],
+                out.get("robustness", 0))
     if family == "effect" and worst > -2 and out["verdict"] == "Supported" and abs(out["est"]) >= THRESH["large"] \
             and min(abs(out["lo"]), abs(out["hi"])) >= THRESH["important"]:
         out["upgrade"] = 1
@@ -305,7 +381,8 @@ def rate_claim(c, t, cohort_of, cov):
                          for r in bg["references"])
         reasons.append(f"upgrade: triangulation with {bg['evidence_type']} ({bg['id']}: {refs})")
     out["not_assessed"] = NOT_ASSESSED
-    total = out["rob"] + out["inconsistency"] + out["indirectness"] + out["imprecision"] + out["dependence"] + out["upgrade"]
+    total = out["rob"] + out["inconsistency"] + out["indirectness"] + out["imprecision"] + out["dependence"] + out["upgrade"] \
+        + out.get("robustness", 0)
     out["certainty"] = LEVELS[int(np.clip(level + total, 0, 3))]
     if out["verdict"] == "Untested":
         out["certainty"] = "Very low"
@@ -316,7 +393,8 @@ def rate_claim(c, t, cohort_of, cov):
     out["scope_held"] = ", ".join(sorted({x for v in held.regions_tested.dropna() for x in str(v).split(";") if x}))
     flags_rows = inf.assign(claim_id=c.claim_id)[["claim_id", "dataset", "role", "template_used", "outcome", "z", "zo",
                                                   "n_case", "n_ref", "n_tests", "cohort", "flag", "weight"] +
-                                                 (["d", "se_d", "conv"] if family == "effect" else [])]
+                                                 (["d", "se_d", "conv"] if family == "effect" else []) +
+                                                 (["rob_flag"] if ROBUSTNESS else [])]
     return out, [flags_rows]
 
 
@@ -337,6 +415,8 @@ def main():
         for cid in rec.get("supports_claims", []):
             BACKGROUND[cid] = rec
     claims, tests, ds, cov, old = load()
+    if ROBUSTNESS:
+        load_agreement()
     cohort_of = ds.set_index("dataset").cohort.to_dict()
     tests = pick_variant(tests)
     by = dict(tuple(tests.groupby("claim_id")))
@@ -348,7 +428,7 @@ def main():
     rt = pd.DataFrame(rows)
     rt["old_tier"] = rt.claim_id.map(old)
     rt["rating"] = rt.verdict + ", " + rt.certainty.str.lower() + " certainty"
-    rt["rating_version"] = RATING_VERSION
+    rt["rating_version"] = RATING_VERSION if ROBUSTNESS else "2.0.0"  # without robustness the rules are 2.0.0's
     OUT.mkdir(parents=True, exist_ok=True)
     rt.round(4).to_csv(OUT / "claim_rating.tsv", sep="\t", index=False)
     (pd.concat(per_test).round(4) if per_test else pd.DataFrame(columns=["claim_id", "dataset"])).to_csv(
@@ -358,7 +438,8 @@ def main():
     print(rt.verdict.value_counts().to_string(), "\n")
     print(pd.crosstab(rt.verdict, rt.certainty).reindex(columns=LEVELS[::-1], fill_value=0).to_string(), "\n")
     print(pd.crosstab(rt.old_tier, rt.verdict).to_string(), "\n")
-    for d in ("rob", "inconsistency", "indirectness", "imprecision", "dependence", "upgrade"):
+    for d in ("rob", "inconsistency", "indirectness", "imprecision", "dependence") + (
+            ("robustness",) if ROBUSTNESS else ()) + ("upgrade",):
         print(d, rt[d].value_counts().sort_index().to_dict())
 
 

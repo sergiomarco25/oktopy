@@ -42,7 +42,7 @@ ROOT = cfg.REPO
 
 RATING_COLS = ["verdict", "certainty", "rating", "family", "start", "k_cohorts", "est", "lo", "hi", "i2", "concordance",
                "z_comb", "detect", "donors", "rob", "inconsistency", "indirectness", "imprecision", "dependence",
-               "upgrade", "reasons", "not_assessed", "scope_tested", "scope_held", "caveats"]
+               "robustness", "upgrade", "reasons", "not_assessed", "scope_tested", "scope_held", "caveats"]
 OUTCOMES = ["reproduced", "direction_only", "not_reproduced", "contradicted"]
 
 

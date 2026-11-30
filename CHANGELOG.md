@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.2.0 (unreleased)
+
+Rating rules 2.1.0: the method multiverse can lower certainty, never change a verdict. Opt-in per project with
+`[rating] robustness = true`; without it every rating is that of 2.0.0 (and records 2.0.0).
+
+- **Robustness domain** (`claims/RATING.md` section 4): certainty −1 when a sensitivity method that asks the primary
+  test's question (limma-voom, DESeq2, Wilcoxon, the covariate-adjusted donor score, propeller) and passed its
+  shuffled-label check in that dataset reproduces the claim in none of the datasets where the primary does. camera is
+  reported, never counted; a method reproducing what the primary does not never raises anything.
+- **Age confounding** (risk of bias): a test is flagged when its contrast correlates with age among the donors compared
+  (|r| ≥ 0.5, threshold `confound_r`) and the covariate-adjusted donor score loses its reproduction there; more than
+  half of the weight flagged lowers risk of bias by one. The flag is kept apart from the indirectness flags.
+- `oktopy multiverse summary` also writes `confounding.tsv` (each contrast's correlation with age per dataset) and an
+  `age_r` column in `agreement.tsv`.
+- The store, release and atlas carry a `robustness` domain column only when the rating has one; the atlas shows the
+  domain row only then.
+- Decided 2026-11-30 in the reference project: the rank-based, unadjusted donor score stays the primary test for gene
+  sets; the covariate-adjusted score is a sensitivity method.
+
 ## 0.1.0 (2026-11-21)
 
 First standalone release of the claim-replication engine, until now copied into each project as `src/claimstore/`.

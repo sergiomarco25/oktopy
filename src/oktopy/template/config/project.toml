@@ -38,6 +38,9 @@ enriched_sort = []
 shared_banks = {}
 shared_bank_caveat = "{dataset} may share donors with {others} (not verified)"
 not_assessed = "a gradient with disease stage; adjustment for age, sex and sample quality"
+# Robustness domain and age-confounding flag from the method multiverse (claims/RATING.md 2.1.0, section 4); needs
+# results/multiverse/agreement.tsv (`oktopy multiverse`). Switch on after comparing verdicts with and without it.
+robustness = false
 
 [tests]
 # Claim re-tests (oktopy.retest). Gene symbols renamed since publication: old = "new" (MARCH*/SEPT* built in)
