@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (unreleased)
+## 0.3.0 (2026-11-30)
 
 - `oktopy perturb DATASET...|summary` (phase 7c, report only; `results/perturbation/`): each donor-score and
   CLR-composition test row is replayed leaving out one donor at a time (datasets with at most `--lodo-max-donors`
