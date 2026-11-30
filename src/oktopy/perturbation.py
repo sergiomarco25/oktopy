@@ -326,11 +326,16 @@ def run_dataset(ds, lodo_max_donors=150, fractions=(0.25, 0.5, 0.75), reps=20, s
                          "donors_kept": k, "draws": reps, "share_reproduced": float(o.eq("reproduced").mean()),
                          "share_same_outcome": float(o.eq(r.outcome).mean()),
                          "share_not_testable": float(o.eq("not_testable").mean()),
-                         "median_z": float(np.nanmedian([x[0] for x in t]))})
+                         "median_z": _median([x[0] for x in t])})
     pd.DataFrame(down).to_csv(d / "downsample.tsv", sep="\t", index=False)
     print(ds, f"lodo rows {len(lodo)} ({len(donors)} donors{'' if lodo else ', above --lodo-max-donors'}),",
           f"downsample rows {len(down)}", flush=True)
     return 0
+
+
+def _median(x):
+    x = np.asarray(x, float)
+    return float(np.median(x[np.isfinite(x)])) if np.isfinite(x).any() else np.nan
 
 
 def _read(f):
