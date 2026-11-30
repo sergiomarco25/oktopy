@@ -29,6 +29,7 @@ Robustness
   calibrate   de|sets|scores|composition|state|summary DATASET...: null checks of the current tests (results/robustness/)
   power       detectability per claim x dataset and reasons for Inconclusive, from the store (results/robustness/)
   multiverse  sets|fit|null|tests|summary: claims re-tested with the registry's sensitivity methods (results/multiverse/)
+  perturb     DATASET...|summary: leave one donor out and donor downsampling of the claim tests (results/perturbation/)
 Release and serving
   release     build a public release (VERSION ...);  diff OLD NEW: per-claim changes;  linked-data RELEASE_DIR
   audit       PAGE: check a public atlas page for private names
@@ -49,7 +50,7 @@ COMMANDS = {"schema": "schema", "merge": "claims", "contexts": "contexts", "sign
             "supplements": "supplements", "harmonise": "harmonise", "relabel": "harmonise:relabel_main",
             "pseudobulk": "pseudobulk", "de-cache": "de_cache", "de-log": "de_cache:rebuild_main", "tests": "retest",
             "meta": "claim_meta", "store": "build_store", "rating": "rating", "registry": "registry",
-            "calibrate": "calibration", "power": "power", "multiverse": "multiverse", "atlas": "atlas",
+            "calibrate": "calibration", "power": "power", "multiverse": "multiverse", "perturb": "perturbation", "atlas": "atlas",
             "release": "release", "serve": "mcp_server", "http": "mcp_http", "config": "config",
             "diff": "release_diff", "linked-data": "linked_data", "audit": "audit",
             "new": "newproject", "example": "example", "run": "runner"}
