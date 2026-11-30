@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+- `oktopy perturb DATASET...|summary` (phase 7c, report only; `results/perturbation/`): each donor-score and
+  CLR-composition test row is replayed leaving out one donor at a time (datasets with at most `--lodo-max-donors`
+  donors, default 150) and on random donor subsets (`--fractions`, default 25/50/75%, `--reps` 20 draws). The replay
+  recomputes only the per-donor statistics a row pools and pools them as the re-test does; with every donor kept it
+  must reproduce the stored re-test (`check.tsv`). `lodo.tsv` flags reproductions lost by dropping a single donor
+  (`fragile`); `downsample.tsv` gives the share of draws reproducing per fraction. Single-gene and other DE-cache
+  rows, state existence, author labels, sex-split and genetic tests are not perturbed.
+
 ## 0.2.0 (2026-11-30)
 
 Rating rules 2.1.0: the method multiverse can lower certainty, never change a verdict. Opt-in per project with

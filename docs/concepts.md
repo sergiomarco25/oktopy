@@ -146,6 +146,11 @@ verdict; the multiverse can lower certainty where a project switches it on:
   primary (limma-voom, DESeq2, Wilcoxon or Spearman per gene; camera and the covariate-adjusted donor score for sets;
   propeller for composition). A method counts in a dataset only after passing the same shuffled-label check there.
   `results/multiverse/agreement.tsv` lists, per claim and dataset, whether the methods agree with the primary.
+- **Perturbations** (`oktopy perturb DATASET...`, report only): every donor-score and CLR-composition test row
+  re-run leaving out one donor at a time (datasets with at most 150 donors) and on random subsets of 25%, 50% and
+  75% of the donors. `results/perturbation/<dataset>/lodo.tsv` flags reproductions that a single donor carries
+  (`fragile`); `downsample.tsv` shows how often a reproduction survives with fewer donors. Single-gene rows would
+  need a DE refit per donor and are not perturbed.
 - **Robustness in the rating** (`[rating] robustness = true`, rules 2.1.0): certainty drops one level when a calibrated
   method asking the primary's question reproduces the claim in none of the datasets where the primary does, and risk
   of bias drops when most of the weight comes from datasets whose contrast is confounded with age (|r| ≥ 0.5) and

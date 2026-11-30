@@ -70,3 +70,15 @@ def test_worked_example_runs_and_rates_the_planted_claims(tmp_path):
     # certainty: two cohorts start at Moderate; never above High, the untested claim Very low
     cert = dict(con.execute("SELECT claim_id, certainty FROM claim WHERE origin = 'published'"))
     assert cert["jones2025-C04"] == "Very low" and {cert[c] for c in got} <= {"High", "Moderate", "Low", "Very low"}
+    # phase 7c perturbations on the example: the replay reproduces every perturbed row, and leave-one-donor-out runs
+    import tomllib
+    import pandas as pd
+    dss = tomllib.loads((out / "config" / "project.toml").read_text())["pipeline"]["datasets"]
+    r = subprocess.run([sys.executable, "-m", "oktopy", "perturb", *dss, "--reps", "3", "--fractions", "0.5"],
+                       cwd=out, env=env, capture_output=True, text=True, timeout=1800)
+    assert r.returncode == 0, r.stdout[-4000:] + r.stderr[-4000:]
+    for ds in dss:
+        d = out / "data" / "results" / "perturbation" / ds
+        chk, lodo = pd.read_csv(d / "check.tsv", sep="\t"), pd.read_csv(d / "lodo.tsv", sep="\t")
+        assert len(chk) and chk.ok.all() and chk.stored_ok.all(), chk[~(chk.ok & chk.stored_ok)].head()
+        assert len(lodo) == len(chk) and (lodo.drops == lodo.n_donors).all()
