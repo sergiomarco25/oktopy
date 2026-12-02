@@ -520,6 +520,9 @@ def agreement():
             for t in (p, m):
                 t[key] = t[key].fillna("")
                 t["_k"] = t.groupby(key).cumcount()
+                for c in ("outcome", "p", "z", "set_test", "n_genes"):  # a dataset whose rows are all not testable
+                    if c not in t:                                       # (e.g. no DE fits) has no z, p or set_test
+                        t[c] = "not_testable" if c == "outcome" else np.nan
             p = p[applies(p, method) & p.outcome.ne("not_testable")]
             j = p.merge(m[key + ["_k", "outcome", "p", "z", "set_test"]], on=key + ["_k"], how="left",
                         suffixes=("_primary", "_method"))

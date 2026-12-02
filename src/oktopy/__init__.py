@@ -12,4 +12,4 @@ Everything about one field (its datasets, papers, cell types, regions, contrasts
 config files and claim files; the engine names none of it (tests/test_engine_boundary.py). A project adds its own
 package for what is specific to it: dataset loaders and any analyses of its own.
 """
-__version__ = "0.3.1"
+__version__ = "0.3.2"

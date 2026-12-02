@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2 (2026-12-02)
+
+- `oktopy multiverse summary` no longer stops on a dataset whose re-tests are all not testable (no DE fits), whose
+  tables have no z, p or set_test column.
+
 ## 0.3.1 (2026-12-02)
 
 - `oktopy perturb` no longer stops on a dataset without DE fits, whose stored re-tests have no z column.

@@ -246,3 +246,24 @@ if __name__ == "__main__":
         if name.startswith("test_"):
             fn()
             print("ok", name)
+
+
+def test_agreement_reads_tables_without_z(tmp_path, monkeypatch):
+    """A dataset whose re-tests are all not testable (no DE fits) writes tables without z, p or set_test."""
+    import pandas as pd
+    from oktopy import multiverse as mv
+    tests, out = tmp_path / "tests", tmp_path / "multiverse"
+    for d in (tests / "cross", out / "tests" / "limma_voom" / "cross"):
+        d.mkdir(parents=True)
+    empty = pd.DataFrame({"claim_id": ["a-C01"], "dataset": ["nofits"], "outcome": ["not_testable"], "note": ["x"]})
+    empty.to_csv(tests / "cross" / "nofits.tsv", sep="\t", index=False)
+    empty.to_csv(out / "tests" / "limma_voom" / "cross" / "nofits.tsv", sep="\t", index=False)
+    row = {"claim_id": "a-C02", "dataset": "ok", "contrast": "X", "variant": "", "template_used": "de_genes",
+           "set_test": "single gene (FDR)", "outcome": "reproduced", "p": 0.01, "z": 2.5, "n_genes": 1}
+    pd.DataFrame([row]).to_csv(tests / "cross" / "ok.tsv", sep="\t", index=False)
+    pd.DataFrame([dict(row, outcome="direction_only", p=0.2, z=1.1)]).to_csv(
+        out / "tests" / "limma_voom" / "cross" / "ok.tsv", sep="\t", index=False)
+    monkeypatch.setattr(mv, "TESTS", tests)
+    monkeypatch.setattr(mv, "OUT", out)
+    ag = mv.agreement()
+    assert list(ag.dataset) == ["ok"] and ag.outcome_method.iloc[0] == "direction_only"
