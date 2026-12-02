@@ -22,12 +22,12 @@ Evidence families
            verdict uses detection across datasets (weighted Stouffer of oriented z and the share detecting it).
 Thresholds are initial values and are collected in THRESH for the sensitivity analysis.
 
-Robustness (opt-in, `[rating] robustness = true`; rules 2.1.0): the method multiverse's agreement table
+Robustness (opt-in, `[rating] robustness = true`; rules 2.1.1): the method multiverse's agreement table
 (results/multiverse/agreement.tsv, `oktopy multiverse summary`) lowers certainty, never changes a verdict:
   robustness  -1 when a sensitivity method that asks the primary's question and passed its shuffled-label check
               reproduces the claim in none of the datasets where the primary reproduces it (and where it was checked)
-  risk of bias a test is flagged "confounded with age" when its contrast correlates with age (|r| >= confound_r) and
-              the covariate-adjusted donor score loses its reproduction; > 50% of weight flagged -> -1
+  risk of bias a test is flagged "confounded with age" when its contrast correlates with age (confound_r <= |r| <
+              defining_r) and the covariate-adjusted donor score loses its reproduction; > 50% of weight flagged -> -1
 Gains (a method reproducing what the primary does not) never raise anything; camera is never counted.
 Without the switch the rules are those of 2.0.0 and every row records 2.0.0.
 
@@ -48,9 +48,10 @@ ROOT = cfg.REPO
 
 DB = cfg.STORE_DB
 OUT = ROOT / "claims" / "store"
-RATING_VERSION = "2.1.0"  # claims/RATING.md; written to every row of claim_rating.tsv (2.0.0 without robustness)
+RATING_VERSION = "2.1.1"  # claims/RATING.md; written to every row of claim_rating.tsv (2.0.0 without robustness)
 THRESH = dict(equiv=0.2, trivial=0.2, important=0.5, large=0.8, i2_serious=0.5, i2_very=0.75, conc_serious=0.7,
-              conc_very=0.6, donors_ois=200, donors_min=30, weight_major=0.5, detect_supported=2 / 3, confound_r=0.5)
+              conc_very=0.6, donors_ois=200, donors_min=30, weight_major=0.5, detect_supported=2 / 3, confound_r=0.5,
+              defining_r=0.9)
 LEVELS = ["Very low", "Low", "Moderate", "High"]
 # project facts ([rating] and [claims] of the config file)
 EFFECT_T = set(cfg.RATING.get("effect_templates", []))
@@ -106,7 +107,8 @@ def robustness_check(inf, claim_id):
     adj = a[a.method.eq("donor_score_adjusted")]
     conf = set()
     for d, g in adj.groupby("dataset"):
-        if not g.outcome_method.eq("reproduced").any() and (g.age_r.abs() >= THRESH["confound_r"]).any():
+        r = g.age_r.abs()  # confounded, not defined by age (|r| >= defining_r: an age contrast, age is not adjusted)
+        if not g.outcome_method.eq("reproduced").any() and ((r >= THRESH["confound_r"]) & (r < THRESH["defining_r"])).any():
             conf.add(d)
     return lost, conf
 

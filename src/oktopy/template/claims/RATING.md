@@ -1,4 +1,4 @@
-# Evidence rating rules, version 2.1.0
+# Evidence rating rules, version 2.1.1
 
 How every claim in the store gets a **verdict** (what the evidence says) and a **certainty** (how much to trust that
 verdict), GRADE-style. This document is the citable statement of the rules; the implementation is
@@ -11,7 +11,8 @@ major version. Each release of the store records the rating version it used.
 
 Version 2.1.0 adds the robustness domain and the age-confounding flag (section 4), both from the method multiverse
 and switched on per project with `[rating] robustness = true`. A project without the switch is rated exactly as by
-2.0.0, and each of its rows records 2.0.0.
+2.0.0, and each of its rows records 2.0.0. Version 2.1.1 leaves contrasts defined by age (|r| ≥ 0.9) out of the
+age-confounding flag; no rating made with 2.1.0 changes.
 
 ## 1. Inputs
 
@@ -86,8 +87,9 @@ passed its shuffled-label check there (2.5–7.5% of null tests at p < 0.05, for
 - Robustness −1: for at least one counted method, among the datasets where the primary test reproduces the claim and
   the method was checked, the method reproduces it in none.
 - Age confounding (risk of bias): a test is flagged when its contrast correlates with age among the donors it compares
-  (|r| ≥ 0.5, the case indicator or the stage against age) and the covariate-adjusted donor score loses its
-  reproduction there. More than 50% of the weight from flagged tests lowers risk of bias by 1 (at most −1 in total
+  (0.5 ≤ |r| < 0.9, the case indicator or the stage against age) and the covariate-adjusted donor score loses its
+  reproduction there. A contrast with |r| ≥ 0.9 is defined by age (aged vs young donors): the adjusted score leaves
+  age out of it, and it is not flagged. More than 50% of the weight from flagged tests lowers risk of bias by 1 (at most −1 in total
   with sorted nuclei).
 - A method reproducing what the primary test does not (a gain) never raises a verdict or certainty.
 
@@ -120,3 +122,4 @@ All thresholds are initial values for the sensitivity analysis, kept together in
 | weight_major | 0.5 | share of weight that triggers a domain |
 | detect_supported | 2/3 | pattern family detection |
 | confound_r | 0.5 | correlation of a contrast with age that flags age confounding (opt-in) |
+| defining_r | 0.9 | correlation above which a covariate defines the contrast: not adjusted for, not flagged (opt-in) |

@@ -174,11 +174,17 @@ def _covariates(u):
     return out
 
 
+DEFINING_R = 0.9  # a covariate correlating this strongly with the contrast defines it (an age contrast and age)
+
+
 def ols_fit(y, x, u):
     """y ~ x + covariates (dropped from the end until the design is estimable with >= 2 residual df, as in
     de_cache.R): x's coefficient, its standard error and two-sided p, the residual SD and the covariates kept.
-    None if the model cannot be fitted."""
-    covs = _covariates(u)
+    A covariate with |r| >= DEFINING_R against x is left out: it defines the contrast (aged vs young donors and age),
+    and adjusting for it would remove the effect being tested. None if the model cannot be fitted."""
+    xs = np.asarray(x, float)
+    covs = [(k, c) for k, c in _covariates(u)
+            if not (np.std(c) > 0 and np.std(xs) > 0 and abs(np.corrcoef(xs, c)[0, 1]) >= DEFINING_R)]
     n = len(y)
     while True:
         X = np.column_stack([np.ones(n), x] + [c for _, c in covs])
@@ -520,6 +526,9 @@ def agreement():
             for t in (p, m):
                 t[key] = t[key].fillna("")
                 t["_k"] = t.groupby(key).cumcount()
+                for c in ("outcome", "p", "z", "set_test", "n_genes"):  # a dataset whose rows are all not testable
+                    if c not in t:                                       # (e.g. no DE fits) has no z, p or set_test
+                        t[c] = "not_testable" if c == "outcome" else np.nan
             p = p[applies(p, method) & p.outcome.ne("not_testable")]
             j = p.merge(m[key + ["_k", "outcome", "p", "z", "set_test"]], on=key + ["_k"], how="left",
                         suffixes=("_primary", "_method"))
