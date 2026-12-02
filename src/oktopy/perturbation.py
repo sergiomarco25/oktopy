@@ -255,6 +255,8 @@ def run_dataset(ds, lodo_max_donors=150, fractions=(0.25, 0.5, 0.75), reps=20, s
     for c in KEY:
         if c not in rows:
             rows[c] = ""
+    if "z" not in rows:
+        rows["z"] = np.nan
     rows[KEY] = rows[KEY].fillna("").astype(str)
     rows["k_order"] = rows.groupby(["mode"] + KEY).cumcount()
     rows["perturbed"] = [pd.notna(i) and perturbable(REC[int(i)], labels) for i in rows["rec_id"]]
@@ -273,6 +275,9 @@ def run_dataset(ds, lodo_max_donors=150, fractions=(0.25, 0.5, 0.75), reps=20, s
                 for c in KEY:
                     if c not in t:
                         t[c] = ""
+                for c in ("z", "outcome"):  # a dataset without DE fits has only not_testable rows, without z
+                    if c not in t:
+                        t[c] = np.nan
                 t[KEY] = t[KEY].fillna("").astype(str)
                 t["k_order"] = t.groupby(KEY).cumcount()
                 stored.append(t.assign(mode=mode)[ident + ["z", "outcome"]])
@@ -328,7 +333,8 @@ def run_dataset(ds, lodo_max_donors=150, fractions=(0.25, 0.5, 0.75), reps=20, s
                          "share_not_testable": float(o.eq("not_testable").mean()),
                          "median_z": _median([x[0] for x in t])})
     pd.DataFrame(down).to_csv(d / "downsample.tsv", sep="\t", index=False)
-    print(ds, f"lodo rows {len(lodo)} ({len(donors)} donors{'' if lodo else ', above --lodo-max-donors'}),",
+    print(ds, f"lodo rows {len(lodo)} ({len(donors)} donors"
+              f"{', above --lodo-max-donors' if len(donors) > lodo_max_donors else ''}),",
           f"downsample rows {len(down)}", flush=True)
     return 0
 
