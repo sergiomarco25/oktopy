@@ -4,6 +4,9 @@
 
 - `oktopy multiverse summary` no longer stops on a dataset whose re-tests are all not testable (no DE fits), whose
   tables have no z, p or set_test column.
+- The covariate-adjusted donor score leaves out a covariate that defines the contrast (|r| >= 0.9 against it, e.g.
+  age for aged vs young donors); adjusting for it removed the very effect tested, which the robustness domain and
+  the age-confounding flag then read as a lost reproduction. Merely confounded covariates (|r| < 0.9) stay in.
 
 ## 0.3.1 (2026-12-02)
 

@@ -126,7 +126,7 @@ def test_adjusted_score_native_effect_matches_the_rating_scale():
     r = np.corrcoef(ys, s)[0, 1]
     d_r, se_r, _ = rating.to_smd(r * np.sqrt(n), n, 0, 1)
     assert abs(d - d_r) < 0.05 * abs(d_r) and abs(se - se_r) < 0.05 * se_r
-    age = 75 + 8 * (x - 0.5) * 2 + rng.normal(0, 3, n)                             # age tracks the group (r ~ 0.9)
+    age = 75 + 8 * (x - 0.5) * 2 + rng.normal(0, 5, n)       # age tracks the group (r ~ 0.85, below DEFINING_R)
     u = pd.DataFrame({"age": age.round(), "sex": [""] * n, "pmi": [""] * n})
     ya = 0.6 * x + rng.normal(0, 1, n)
     fa, f0 = mv.ols_fit(ya, x, u), mv.ols_fit(ya, x, none)
@@ -267,3 +267,21 @@ def test_agreement_reads_tables_without_z(tmp_path, monkeypatch):
     monkeypatch.setattr(mv, "OUT", out)
     ag = mv.agreement()
     assert list(ag.dataset) == ["ok"] and ag.outcome_method.iloc[0] == "direction_only"
+
+
+def test_adjusted_score_leaves_out_a_covariate_that_defines_the_contrast():
+    """Aged vs young donors adjusted for age would test nothing: age is left out when |r| with the contrast >= 0.9;
+    a merely confounded covariate (|r| 0.6) stays in."""
+    import numpy as np
+    import pandas as pd
+    from oktopy import multiverse as mv
+    rng = np.random.default_rng(5)
+    n = 40
+    x = np.r_[np.ones(20), np.zeros(20)]
+    age_def = np.r_[rng.normal(85, 2, 20), rng.normal(40, 2, 20)]      # defines the groups
+    y = 1.0 * x + rng.normal(0, 1, n)
+    f = mv.ols_fit(y, x, pd.DataFrame({"age": age_def}))
+    assert f["covs"] == [] and f["p"] < 0.01
+    age_conf = 60 + 8 * x + rng.normal(0, 6, n)                        # confounded, not defining
+    assert abs(np.corrcoef(x, age_conf)[0, 1]) < mv.DEFINING_R
+    assert mv.ols_fit(y, x, pd.DataFrame({"age": age_conf}))["covs"] == ["age_s"]
