@@ -7,6 +7,8 @@
 - The covariate-adjusted donor score leaves out a covariate that defines the contrast (|r| >= 0.9 against it, e.g.
   age for aged vs young donors); adjusting for it removed the very effect tested, which the robustness domain and
   the age-confounding flag then read as a lost reproduction. Merely confounded covariates (|r| < 0.9) stay in.
+- Rating rules 2.1.1: the age-confounding flag applies to contrasts confounded with age (0.5 <= |r| < 0.9), not to
+  contrasts defined by age (|r| >= 0.9, new threshold `defining_r`). No rating made with 2.1.0 changes.
 
 ## 0.3.1 (2026-12-02)
 

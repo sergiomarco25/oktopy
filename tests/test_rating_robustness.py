@@ -138,3 +138,13 @@ def test_confounding_reads_donors_once(monkeypatch):
     assert get("A", "X_vs_control+Y_vs_control") == max(rows["X_vs_control"]["age_r"], rows["Y_vs_control"]["age_r"],
                                                         key=abs)
     assert np.isnan(get("A", "Z_vs_control")) and np.isnan(get("B", "X_vs_control"))
+
+
+def test_contrasts_defined_by_age_are_not_flagged(robust):
+    """|r| >= defining_r: an age contrast, which the adjusted score does not adjust for age; no age-confounding flag."""
+    from oktopy import multiverse as mv
+    assert rating.THRESH["defining_r"] == mv.DEFINING_R
+    rows = [{"method": "donor_score_adjusted", "dataset": d, "outcome_method": "not_reproduced", "age_r": 0.97}
+            for d in "ABC"] + [{"method": "donor_score_adjusted", "dataset": "D", "outcome_method": "reproduced"}]
+    out, flags = robust(rows)
+    assert out["rob"] == 0 and not flags.rob_flag.ne("").any()
