@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.1 (2026-11-30)
+## 0.3.1 (2026-12-02)
 
 - `oktopy perturb` no longer stops on a dataset without DE fits, whose stored re-tests have no z column.
 
