@@ -8,7 +8,8 @@ PMC, or NCBI efetch when Europe PMC fails). Each is taken from the Europe PMC su
 else from PMC's own copy of the article files, else from the Springer static-content server (DOIs 10.1038 / 10.1186 /
 10.1007). Zip members are written by basename only.
 
---only keeps the listed files whose name matches REGEX in full (the ones approved for download).
+--only keeps the listed files whose name matches REGEX in full (re.fullmatch: "S1.xlsx" is matched by "S1.*", not
+by "S1"), the ones approved for download. When it matches no file of any paper, nothing is downloaded or written.
 --list downloads nothing: it prints each listed file with its size where a server reports one, so the downloads can be
 approved first. Without it, writes inventory/supplements_manifest.tsv (paper, file, source, bytes, status).
 """
@@ -182,6 +183,9 @@ def fetch(ids, only=None):
                          "status": "ok"})
         print(p, f"{len(got & set(names))}/{len(names)} files", flush=True)
         time.sleep(1)
+    if not rows:
+        print("no files matched" + (f" --only {only!r}" if only is not None else ""))
+        return old
     new = pd.DataFrame(rows)
     man = pd.concat([old[~old.paper.isin(list(ids))] if len(old) else old, new]).sort_values(["paper", "file"])
     man.to_csv(man_path, sep="\t", index=False)
