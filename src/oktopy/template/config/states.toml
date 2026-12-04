@@ -1,0 +1,29 @@
+# Subpopulations ("states") under the broad cell classes (oktopy.states). Used only with `[tests] states = true` in
+# config/project.toml; without it this file is not read. docs/states.md explains the design.
+#
+# Cells per unit and state for the expression and state-vs-state tests (the share test uses 20 cells of the group)
+min_cells = 20
+# Transferred labels of a state are used in a dataset only if the canonical markers separate its cells from the rest
+# of the group with at least this AUROC
+min_auc = 0.7
+# Marker genes learned per state and reference for the transfer (canonical markers are never among them)
+transfer_genes = 30
+# Reference cells used per state and reference dataset
+max_ref_cells = 3000
+# The obs column holding the authors' labels (overridable per dataset and group with `column`)
+label_column = "author_cell_type"
+
+# One table per group: the classes its states are shares of, and its states.
+# [groups.macrophages]
+# within = ["Macrophages"]
+#
+# [groups.macrophages.states."SPP1+ macrophages"]
+# species = "human"                      # empty: any species
+# markers = ["SPP1", "CHI3L1", "MMP9"]   # canonical markers from the papers: the agreement check only
+# match = ["spp1", "profibrotic.*macrophage"]   # regular expressions on a claim's lower-cased cell_state
+
+# Author labels per dataset and group: author label = state. A dataset listed here for a group is a reference for it;
+# labels not listed are cells of the group in no state.
+# [author.mydataset.macrophages]
+# "SPP1+ Macrophages" = "SPP1+ macrophages"
+# "Alveolar Macrophages" = "Alveolar macrophages"

@@ -48,7 +48,7 @@ ROOT = cfg.REPO
 
 DB = cfg.STORE_DB
 OUT = ROOT / "claims" / "store"
-RATING_VERSION = "2.1.1"  # claims/RATING.md; written to every row of claim_rating.tsv (2.0.0 without robustness)
+RATING_VERSION = "2.2.0"  # claims/RATING.md; written to every row of claim_rating.tsv (see main: 2.1.1 / 2.0.0)
 THRESH = dict(equiv=0.2, trivial=0.2, important=0.5, large=0.8, i2_serious=0.5, i2_very=0.75, conc_serious=0.7,
               conc_very=0.6, donors_ois=200, donors_min=30, weight_major=0.5, detect_supported=2 / 3, confound_r=0.5,
               defining_r=0.9)
@@ -69,6 +69,8 @@ SAME_QUESTION = ["limma_voom", "deseq2", "wilcoxon", "donor_score_adjusted", "pr
 METHOD_NAMES = {"limma_voom": "limma-voom", "deseq2": "DESeq2", "wilcoxon": "Wilcoxon",
                 "donor_score_adjusted": "the covariate-adjusted donor score", "propeller": "propeller"}
 AGREE = {}  # claim id -> agreement rows that count (filled by load_agreement)
+# subpopulation tests ([tests] states = true, oktopy.states): a test on transferred state labels is indirect evidence
+STATES = bool(cfg.CONFIG.get("tests", {}).get("states", False))
 
 
 def load_agreement(path=None):
@@ -231,6 +233,8 @@ def rate_claim(c, t, cohort_of, cov):
             f.append("partial proxy for the state")
         if r.template_used == "composition_clr" and r.dataset in ENRICHED_SORT:
             f.append("sorted nuclei")
+        if str(r.get("state_source", "")) == "transferred":  # [tests] states: labels from another dataset's authors
+            f.append("transferred state labels")
         inf.at[i, "flag"] = ";".join(f)
 
     # ---- verdict and pooled estimate
@@ -430,7 +434,9 @@ def main():
     rt = pd.DataFrame(rows)
     rt["old_tier"] = rt.claim_id.map(old)
     rt["rating"] = rt.verdict + ", " + rt.certainty.str.lower() + " certainty"
-    rt["rating_version"] = RATING_VERSION if ROBUSTNESS else "2.0.0"  # without robustness the rules are 2.0.0's
+    # the rules a project's rows record: 2.2.0 with subpopulation tests (their transferred-label flag), 2.1.1 with the
+    # robustness domain, else 2.0.0 (the rules without either switch)
+    rt["rating_version"] = RATING_VERSION if STATES else "2.1.1" if ROBUSTNESS else "2.0.0"
     OUT.mkdir(parents=True, exist_ok=True)
     rt.round(4).to_csv(OUT / "claim_rating.tsv", sep="\t", index=False)
     (pd.concat(per_test).round(4) if per_test else pd.DataFrame(columns=["claim_id", "dataset"])).to_csv(

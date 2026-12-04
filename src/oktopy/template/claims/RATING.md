@@ -1,4 +1,4 @@
-# Evidence rating rules, version 2.1.1
+# Evidence rating rules, version 2.2.0
 
 How every claim in the store gets a **verdict** (what the evidence says) and a **certainty** (how much to trust that
 verdict), GRADE-style. This document is the citable statement of the rules; the implementation is
@@ -13,6 +13,11 @@ Version 2.1.0 adds the robustness domain and the age-confounding flag (section 4
 and switched on per project with `[rating] robustness = true`. A project without the switch is rated exactly as by
 2.0.0, and each of its rows records 2.0.0. Version 2.1.1 leaves contrasts defined by age (|r| ≥ 0.9) out of the
 age-confounding flag; no rating made with 2.1.0 changes.
+
+Version 2.2.0 adds one indirectness mismatch, "transferred state labels": a test of a subpopulation (state) whose
+labels in that dataset were transferred from other datasets' author labels rather than given by the dataset's own
+authors (section 4). Such tests exist only in projects with `[tests] states = true` (oktopy.states); rows of such a
+project record 2.2.0. A project without that switch is rated as before and records 2.1.1 (with robustness) or 2.0.0.
 
 ## 1. Inputs
 
@@ -68,7 +73,7 @@ High / Moderate / Low / Very low. Untested claims are always Very low.
 | Risk of bias | > 50% of weight from sorted nuclei in a composition test (datasets in `[rating] enriched_sort` of the project config); opt-in: > 50% of weight from tests confounded with age (below) | — |
 | Inconsistency (effect) | I² ≥ 50%, or < 70% of datasets in the pooled direction, or the 95% prediction interval crosses 0 for a Supported / Contradicted verdict | I² > 75% and < 60% of datasets in the pooled direction |
 | Inconsistency (pattern) | detected in < 50% of datasets while the verdict is Supported or Partly supported | — |
-| Indirectness | > 50% of weight from tests with one mismatch: other region than claimed, a partial proxy for the claimed cell state (signature coverage partial / text only / none), or sorted nuclei | > 50% of weight with two mismatches, or non-human evidence in the claim |
+| Indirectness | > 50% of weight from tests with one mismatch: other region than claimed, a partial proxy for the claimed cell state (signature coverage partial / text only / none), sorted nuclei, or transferred state labels (2.2.0) | > 50% of weight with two mismatches, or non-human evidence in the claim |
 | Imprecision | effect: CI spans both trivial (< 0.2) and important (> 0.5) effects, or < 200 donor units; pattern: < 200 donor units | a single test, or < 30 donor units |
 | Dependence | > 50% of weight from the source study's own cohort | all weight from the source cohort |
 | Robustness (opt-in) | a sensitivity method asking the primary's question reproduces the claim in none of the datasets where the primary test does | — |

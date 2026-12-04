@@ -118,6 +118,9 @@ template. Agents can extract in parallel (two papers per agent, full text from P
   `snakemake --profile workflow/profiles/slurm` runs them as jobs.
 - Read the outcome counts and the reasons for not_testable (`note`): they say what to fix next (missing signatures,
   a contrast the data lack, too few donors, a template the engine does not have).
+- Claims about subpopulations (SPP1+ macrophages, goblet cells): with `[tests] states = true`, list groups and
+  states in `config/states.toml`, map reference datasets' author labels, run `oktopy states DATASET...` (author
+  labels or transfer, with a marker check) before the pseudobulk; see oktopy's docs/states.md.
 - Curated tables set the test of single claims where the rules cannot (`claims/CURATED_TESTS.md`): a state's share
   from the authors' own labels in the datasets that carry them (`claims/state_labels.tsv`, labels chosen by one rule
   from the authors' tables); claims about one sex (`claims/sex_claims.tsv` with `[tests] sex`); the field's genetic

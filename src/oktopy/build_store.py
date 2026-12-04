@@ -254,6 +254,7 @@ def load_tests():
             "outcome", "effect", "z", "p", "n_case", "n_ref", "regions_tested", "classes_tested", "set_test", "note",
             "d_native", "se_native"]  # the last two only from a test that reports its own effect size
     t = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=keep)  # no tests run yet
+    keep += [k for k in ("state", "ref_state", "state_source") if k in t]  # subpopulation tests (oktopy.states)
     for k in keep:
         if k not in t:
             t[k] = np.nan

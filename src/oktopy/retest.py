@@ -24,6 +24,8 @@ for a continuous association and its label), and [tests] in config/project.toml:
                  claims/sex_claims.tsv says (none: such claims are not testable)
   match_species  true: a claim is tested only in datasets of its species (claims/claim_species.tsv, else the paper's
                  species in inventory/papers.tsv; datasets: species in inventory/datasets.tsv); default false
+  states         true: claims about subpopulations are tested on state labels (oktopy.states, config/states.toml,
+                 claims/state_claims.tsv); default false
 Two curated tables switch on tests for single claims (absent: no such tests):
   claims/state_labels.tsv  claims about the share of author-defined states (supertypes, subclusters), tested on the
                            authors' labels in the datasets that carry them (`label_composition_test`)
@@ -58,6 +60,9 @@ CONCORDANCE = {code: (tuple(v["contrasts"]), v["template"]) for code, v in TESTS
 # [tests] signatures_per_class = true: a signature whose rows name cell classes is applied per class (each class gets
 # the rows naming it, and rows naming none or "All"). Off by default: one gene->sign map for all of a claim's classes.
 PER_CLASS = bool(TESTS.get("signatures_per_class", False))
+# [tests] states = true: claims about subpopulations (states, config/states.toml) are tested on state labels
+# (oktopy.states: share of the group, expression within the state, state against state). Off by default.
+STATES_ON = bool(TESTS.get("states", False))
 STAGE_CONTRAST = str(STAGE.get("contrast", "stage"))
 STAGE_LABEL = str(STAGE.get("label", "stage"))
 N_PERM = 2000
@@ -262,16 +267,24 @@ def label_composition_test(dataset, regions, spec, contrast):
     Raw sign, like composition_clr."""
     o = label_obs(dataset, spec.label_column)
     within = [c.strip() for c in str(spec.within).split(";") if c.strip()]
+    labels = [x.strip() for x in str(spec.labels).split(";") if x.strip()]
+    return share_from_labels(o, spec.label_column, labels, within, spec.measure, regions, contrast)
+
+
+def share_from_labels(o, column, labels, within, measure, regions, contrast,
+                      names=("author-label share ~ {m} (Spearman)", "author-label share (Mann-Whitney)")):
+    """The share test of `label_composition_test` on a cell table `o` (unit columns, cell_class and `column`): share of
+    `labels` among the cells of the classes `within` (empty: all cells). Also used for subpopulation states
+    (oktopy.states). `names`: the test descriptions (Spearman, with {m} for the measure; Mann-Whitney)."""
     if within:
         o = o[o.cell_class.astype(str).isin(within)]
     unit = (o.donor.astype(str) + "|" + o.region.astype(str)).values
-    labels = [x.strip() for x in str(spec.labels).split(";") if x.strip()]
-    hit = pd.Series(o[spec.label_column].astype(str).isin(labels).values, index=unit)
+    hit = pd.Series(o[column].astype(str).isin(labels).values, index=unit)
     n, k = hit.groupby(level=0).size(), hit.groupby(level=0).sum()
     n = n[n >= MIN_LABEL_CELLS]
     k = k[n.index]
     share = np.log((k + 0.5) / (n - k + 0.5))
-    meta = o.drop(columns=["cell_class", spec.label_column]).assign(unit=unit).groupby("unit", observed=True).first()
+    meta = o.drop(columns=["cell_class", column]).assign(unit=unit).groupby("unit", observed=True).first()
     meta = meta.loc[n.index]
     meta = meta.join(unit_groups(meta))
     cls = ";".join(within) or "ALL"
@@ -279,9 +292,9 @@ def label_composition_test(dataset, regions, spec, contrast):
     for reg in regions:
         u = meta.index[meta.region.astype(str).eq(reg)]
         if contrast == STAGE_CONTRAST:
-            if spec.measure and spec.measure not in meta:  # the dataset lacks the measure
+            if measure and measure not in meta:  # the dataset lacks the measure
                 continue
-            b = (pd.to_numeric(meta.loc[u, spec.measure], errors="coerce") if spec.measure else
+            b = (pd.to_numeric(meta.loc[u, measure], errors="coerce") if measure else
                  stage_value(meta.loc[u])).dropna()
             if len(b) < 6 or b.nunique() < 3:
                 continue
@@ -290,7 +303,7 @@ def label_composition_test(dataset, regions, spec, contrast):
                 continue
             rows.append({"region": reg, "cell_class": cls, "z": np.sign(rho) * stats.norm.isf(max(p, 1e-300) / 2),
                          "p": p, "effect": rho, "n_case": len(b), "n_ref": 0,
-                         "test": f"author-label share ~ {spec.measure or STAGE_LABEL} (Spearman)"})
+                         "test": names[0].format(m=measure or STAGE_LABEL)})
             continue
         g = meta.loc[u, contrast] if contrast in meta else pd.Series("", index=u)
         a, r = share[g.index[g.eq("case")]], share[g.index[g.eq("ref")]]
@@ -299,7 +312,7 @@ def label_composition_test(dataset, regions, spec, contrast):
         p = stats.mannwhitneyu(a, r, alternative="two-sided").pvalue
         d = a.mean() - r.mean()
         rows.append({"region": reg, "cell_class": cls, "z": np.sign(d) * stats.norm.isf(max(p, 1e-300) / 2), "p": p,
-                     "effect": d, "n_case": len(a), "n_ref": len(r), "test": "author-label share (Mann-Whitney)",
+                     "effect": d, "n_case": len(a), "n_ref": len(r), "test": names[1],
                      "prop_case": float((k / n)[a.index].mean()), "prop_ref": float((k / n)[r.index].mean())})
     return pd.DataFrame(rows)
 
@@ -724,6 +737,11 @@ def _test_claim(ctx, dataset, sigs, claim=None):
     if len(mine) and not len(lab) and mine.other_datasets.str.strip().eq("none").any():
         return [{"template_used": "composition_labels", "outcome": "not_testable",
                  "note": f"the state's labels exist only in {';'.join(mine.dataset)} (claims/state_labels.tsv)"}]
+    if STATES_ON:  # [tests] states: claims about a subpopulation (oktopy.states); None = no state, the usual test
+        from oktopy import states
+        res = states.state_test(ctx, dataset, sigs)
+        if res is not None:
+            return res
     if con == "sex" and SEX:
         return sex_test(ctx, dataset, regions, classes, exp)
     if ctx.test_template == "genetic_enrichment" and claim is not None:
