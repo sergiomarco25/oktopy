@@ -60,7 +60,7 @@ def proj(tmp_path, monkeypatch):
     monkeypatch.setattr(states, "H", tmp_path)
     monkeypatch.setattr(states, "RES", tmp_path / "results")
     monkeypatch.setattr(states, "SPEC", SPEC)
-    monkeypatch.setattr(states, "dataset_species", lambda ds: "human")
+    monkeypatch.setattr(states, "dataset_species", lambda ds, spec=None: "human")
     monkeypatch.setattr(states, "STATE_CLAIMS_FILE", tmp_path / "state_claims.tsv")
     monkeypatch.setattr(retest, "UNIT_COLUMNS", ["donor", "region", "disease", "cell_class"])
     monkeypatch.setattr(retest, "unit_groups", lambda meta: pd.DataFrame(

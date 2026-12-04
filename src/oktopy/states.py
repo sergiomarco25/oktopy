@@ -14,7 +14,9 @@ config/states.toml (template: oktopy's template/config/states.toml):
                                  listed are cells of the group in no state ("other"). A dataset with a map for a group
                                  is a reference for that group: its states come from its authors, and states its map
                                  does not name cannot be tested in it
-  top level                      min_cells, min_auc, transfer_genes, max_ref_cells, label_column
+  [species]                      dataset = species, for references outside inventory/datasets.tsv
+  top level                      min_cells, min_auc, transfer_genes, max_ref_cells, label_column, transfer_exclude
+                                 (datasets never used as references, e.g. targeted panels)
 
 Datasets without an author map for a group get transferred labels: the references of the same species give, per
 state, its top marker genes against the rest of the group (canonical markers left out) and a centroid of mean log
@@ -42,6 +44,7 @@ expression, versus or none) or else the first state whose `match` fits its cell_
 
 Command line (analysis environment):
   oktopy states DATASET...        labels (author or transferred), the agreement check, the state pseudobulk
+  oktopy states train [SPECIES]   train and cache the transfer models first (then datasets can run in parallel)
   oktopy states validate          leave-one-reference-out check of the transfer
   oktopy states report            results/states/agreement.tsv from every dataset's _source.tsv
 """
@@ -79,7 +82,8 @@ def settings(spec=None):
     s = SPEC if spec is None else spec
     return dict(min_cells=int(s.get("min_cells", 20)), min_auc=float(s.get("min_auc", 0.7)),
                 transfer_genes=int(s.get("transfer_genes", 30)), max_ref_cells=int(s.get("max_ref_cells", 3000)),
-                label_column=str(s.get("label_column", "author_cell_type")))
+                label_column=str(s.get("label_column", "author_cell_type")),
+                transfer_exclude=[str(x) for x in s.get("transfer_exclude", [])])
 
 
 def groups(spec=None):
@@ -116,7 +120,13 @@ def state_class(name):
     return "state_" + safe(name)
 
 
-def dataset_species(ds):
+def dataset_species(ds, spec=None):
+    """[species] of config/states.toml (datasets outside inventory/datasets.tsv, e.g. a reference not in the pipeline),
+    else the species column of inventory/datasets.tsv."""
+    s = SPEC if spec is None else spec
+    own = {str(k): str(v).strip().lower() for k, v in s.get("species", {}).items()}
+    if ds in own:
+        return own[ds]
     from oktopy.retest import dataset_species as dsp
     return dsp(ds)
 
@@ -195,12 +205,14 @@ def author_labels(ds, group, spec=None):
 
 
 def references(group, species, exclude=(), spec=None):
-    """Datasets with an author map for the group, of the given species, harmonised here."""
+    """Datasets with an author map for the group, of the given species (a dataset of unknown species is no reference
+    for a species), harmonised here, and not in `transfer_exclude` (e.g. targeted panels)."""
     out = []
+    skip = set(exclude) | set(settings(spec)["transfer_exclude"])
     for ds, gs in author_maps(spec).items():
-        if group in gs and ds not in exclude and _h5(ds).is_file():
-            sp = dataset_species(ds)
-            if species is None or sp is None or sp == species:
+        if group in gs and ds not in skip and _h5(ds).is_file():
+            sp = dataset_species(ds, spec)
+            if species is None or sp == species:
                 out.append(ds)
     return sorted(out)
 
@@ -251,18 +263,21 @@ def train(group, species, exclude=(), spec=None, seed=0):
             feats |= {g[i] for i in top if np.isfinite(score[i]) and score[i] > 0}
     feats = sorted(feats)
     states = sorted({st for _, _, _, y in per_ref for st in set(y)})
-    cent = pd.DataFrame(0.0, index=states, columns=feats)
-    nref = pd.Series(0, index=states)
+    # centroid: per state and gene, the mean over the references that resolve the state and measure the gene
+    tot = pd.DataFrame(0.0, index=states, columns=feats)
+    cnt = pd.DataFrame(0, index=states, columns=feats)
     for ds, g, X, y in per_ref:
         gi = pd.Series(np.arange(len(g)), index=g)
+        gi = gi[~gi.index.duplicated()]
         have = [f for f in feats if f in gi.index]
         for st in sorted(set(y)):
             sub = X[y == st][:, gi[have].values]
             if sub.shape[0] < 20:
                 continue
-            cent.loc[st, have] += np.asarray(sub.mean(0)).ravel()
-            nref[st] += 1
-    cent = cent[nref > 0].div(nref[nref > 0], axis=0)
+            tot.loc[st, have] += np.asarray(sub.mean(0)).ravel()
+            cnt.loc[st, have] += 1
+    keep = cnt.min(1) > 0  # a state must be measured on every feature by at least one reference
+    cent = (tot[keep] / cnt[keep]).fillna(0.0)
     return {"genes": feats, "states": list(cent.index), "centroids": cent.values, "refs": [r[0] for r in per_ref]}
 
 
@@ -270,9 +285,16 @@ def _rank_rows(M):
     return stats.rankdata(M, axis=1)
 
 
-def assign(model, ds, rows, chunk=20_000):
-    """Labels of the given rows of dataset ds from a transfer model: (labels, top correlation)."""
+def group_matrix(ds, rows):
+    """Log-normalised expression of the given rows (sorted), all genes."""
+    return lognorm(read_rows(ds, np.sort(np.asarray(rows))))
+
+
+def assign(model, ds, rows, chunk=20_000, X=None):
+    """Labels of the given rows of dataset ds from a transfer model: (labels, top correlation). X: the rows'
+    log-normalised matrix in sorted row order (group_matrix), to avoid a second read."""
     g = pd.Series(np.arange(len(genes(ds))), index=genes(ds))
+    g = g[~g.index.duplicated()]
     feats = [f for f in model["genes"] if f in g.index]
     if len(feats) < 20:
         return None, None
@@ -282,8 +304,10 @@ def assign(model, ds, rows, chunk=20_000):
     order = np.argsort(rows)
     srows = np.asarray(rows)[order]
     labs, tops = np.empty(len(rows), object), np.empty(len(rows))
+    XF = X[:, g[feats].values] if X is not None else None
     for s in range(0, len(srows), chunk):
-        X = lognorm(read_rows(ds, srows[s:s + chunk]))[:, g[feats].values].toarray()
+        X = (XF[s:s + chunk] if XF is not None else
+             lognorm(read_rows(ds, srows[s:s + chunk]))[:, g[feats].values]).toarray()
         R = _rank_rows(X)
         R = (R - R.mean(1, keepdims=True)) / (R.std(1, keepdims=True) + 1e-9)
         cor = R @ C.T / len(feats)
@@ -295,9 +319,10 @@ def assign(model, ds, rows, chunk=20_000):
     return labs, tops
 
 
-def marker_auc(ds, lab, markers):
+def marker_auc(ds, lab, markers, X=None):
     """AUROC of the mean log expression of the canonical markers: cells labelled with the state vs the rest of the
-    group. lab: Series obs name -> label of the group's cells; markers: {state: [genes]}. Returns {state: (auc, n)}."""
+    group. lab: Series obs name -> label of the group's cells; markers: {state: [genes]}. Returns {state: (auc, n)}.
+    X: log-normalised matrix of lab's cells in sorted row order (group_matrix), to avoid a second read."""
     o = obs(ds)
     gi = pd.Series(np.arange(len(genes(ds))), index=pd.Index(genes(ds)).str.upper())
     gi = gi[~gi.index.duplicated()]
@@ -307,7 +332,7 @@ def marker_auc(ds, lab, markers):
         return {st: (np.nan, int((lab == st).sum())) for st in markers}
     pos = pd.Series(np.arange(len(o)), index=o.index)[lab.index].values
     order = np.argsort(pos)
-    X = lognorm(read_rows(ds, pos[order]))[:, gi[need].values].toarray()
+    X = (X if X is not None else lognorm(read_rows(ds, pos[order])))[:, gi[need].values].toarray()
     X = X[np.argsort(order)]
     col = {g: i for i, g in enumerate(need)}
     y = lab.values
@@ -348,7 +373,7 @@ def cached_model(group, species, spec=None):
 def label(ds, spec=None):
     """Labels of every group in dataset ds (author map, else transfer), the agreement check, and the sidecar files."""
     s = settings(spec)
-    sp = dataset_species(ds)
+    sp = dataset_species(ds, spec)
     o = obs(ds)
     cols, src, feats = {}, [], []
     gs = groups(spec)
@@ -358,6 +383,7 @@ def label(ds, spec=None):
             continue
         markers = {st: gd["states"][st]["markers"] for st in allowed}
         lab = author_labels(ds, g, spec)
+        X = None
         if lab is not None:
             source, refs, top = "author", ds, None
             resolved = set(lab.unique()) - {OTHER}
@@ -366,7 +392,8 @@ def label(ds, spec=None):
             if m is None:
                 continue
             rows = group_rows(ds, g, spec)
-            labs, top = assign(m, ds, rows)
+            X = group_matrix(ds, rows)
+            labs, top = assign(m, ds, rows, X=X)
             if labs is None:
                 for st in allowed:
                     src.append({"group": g, "state": st, "source": "transferred", "n_cells": 0, "auc": np.nan,
@@ -377,7 +404,10 @@ def label(ds, spec=None):
             source, refs, resolved = "transferred", ";".join(m["refs"]), set(m["states"]) - {OTHER}
             feats += [{"group": g, "gene": x} for x in m["genes"]]
         cols[g] = lab
-        auc = marker_auc(ds, lab, markers)
+        if X is None:
+            X = group_matrix(ds, group_rows(ds, g, spec))
+        auc = marker_auc(ds, lab, markers, X=X)
+        del X
         for st in allowed:
             a, n = auc.get(st, (np.nan, 0))
             if st not in resolved:
@@ -725,7 +755,7 @@ def validate(spec=None):
     rows = []
     for g in groups(spec):
         for ds in sorted({d for d, gs in author_maps(spec).items() if g in gs and _h5(d).is_file()}):
-            sp = dataset_species(ds)
+            sp = dataset_species(ds, spec)
             m = train(g, sp, exclude=(ds,), spec=spec)
             if m is None:
                 continue
@@ -776,6 +806,12 @@ def main(argv=None):
         return 0
     if argv == ["report"]:
         report()
+        return 0
+    if argv[0] == "train":  # train and cache every group's transfer model for the given species
+        for sp in (argv[1:] or ["human", "mouse"]):
+            for g in groups():
+                m = cached_model(g, sp)
+                print(g, sp, "references:", m["refs"] if m else "none", "states:", m["states"] if m else [])
         return 0
     for ds in argv:
         side, _ = label(ds)
