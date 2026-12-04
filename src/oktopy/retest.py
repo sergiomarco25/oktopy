@@ -22,6 +22,8 @@ for a continuous association and its label), and [tests] in config/project.toml:
   unit_columns   cell metadata the composition test reads (default: the harmonised schema's donor columns)
   sex            {column = "sex", contrast = CODE}: claims with the contrast "sex" are tested within each sex as
                  claims/sex_claims.tsv says (none: such claims are not testable)
+  match_species  true: a claim is tested only in datasets of its species (claims/claim_species.tsv, else the paper's
+                 species in inventory/papers.tsv; datasets: species in inventory/datasets.tsv); default false
 Two curated tables switch on tests for single claims (absent: no such tests):
   claims/state_labels.tsv  claims about the share of author-defined states (supertypes, subclusters), tested on the
                            authors' labels in the datasets that carry them (`label_composition_test`)
@@ -785,6 +787,82 @@ def _test_claim(ctx, dataset, sigs, claim=None):
              "note": f"template '{ctx.test_template}' handled in a later pass"}]
 
 
+# [tests] match_species = true: a claim is tested only in datasets of its own species. Off by default (every claim in
+# every dataset). Claim species: claims/claim_species.tsv (claim_id, species; "any": no restriction), else the
+# `species` of the claim's paper in inventory/papers.tsv when it names one species. Dataset species: the `species`
+# column of inventory/datasets.tsv (keyed by its `dataset` column, else `cohort`). A claim x dataset pair of different
+# species is not testable, with the note "other species (<claim> claim, <dataset> data)".
+MATCH_SPECIES = bool(TESTS.get("match_species", False))
+_SPECIES_ALIASES = {"homo sapiens": "human", "h. sapiens": "human", "hs": "human", "mus musculus": "mouse",
+                    "m. musculus": "mouse", "mm": "mouse", "murine": "mouse"}
+
+
+def species_set(value):
+    """Species named in a cell ("human + mouse", "human;mouse", "Homo sapiens"): a set of lower-case names; empty
+    when the cell is empty, NA or "any"."""
+    if value is None or (isinstance(value, float) and np.isnan(value)):
+        return set()
+    parts = [p.strip().lower() for p in str(value).replace("+", ";").replace(",", ";").replace("/", ";").split(";")]
+    out = {_SPECIES_ALIASES.get(p, p) for p in parts if p and p not in ("any", "na", "nan", "none")}
+    return out
+
+
+def _read_tsv(path):
+    return pd.read_csv(path, sep="\t", dtype=str, comment="#").fillna("") if path.exists() else pd.DataFrame()
+
+
+def dataset_species(ds):
+    """The species of dataset ds from inventory/datasets.tsv, or None (no column, no row or not one species)."""
+    t = _read_tsv(ROOT / "inventory" / "datasets.tsv")
+    key = next((k for k in ("dataset", "cohort") if k in t.columns), None)
+    if key is None or "species" not in t.columns:
+        print("match_species: inventory/datasets.tsv has no dataset/cohort and species columns; no restriction")
+        return None
+    hit = t.loc[t[key].astype(str).str.strip().eq(ds), "species"]
+    sp = species_set(hit.iloc[0] if len(hit) else "")
+    if len(sp) != 1:
+        print(f"match_species: no single species for dataset {ds} in inventory/datasets.tsv; no restriction")
+        return None
+    return next(iter(sp))
+
+
+def claim_species(claim_ids, papers_of):
+    """claim id -> species (None: no restriction) for claim_ids; papers_of maps claim id -> paper id."""
+    table = _read_tsv(ROOT / "claims" / "claim_species.tsv")
+    own = ({str(r.claim_id).strip(): species_set(r.species) for r in table.itertuples()}
+           if {"claim_id", "species"} <= set(table.columns) else {})
+    papers = _read_tsv(ROOT / "inventory" / "papers.tsv")
+    paper_sp = (dict(zip(papers.paper_id.astype(str).str.strip(), papers.species.map(species_set)))
+                if {"paper_id", "species"} <= set(papers.columns) else {})
+    out, several, unknown = {}, 0, 0
+    for cid in claim_ids:
+        if cid in own:
+            sp = own[cid]
+        else:
+            sp = paper_sp.get(str(papers_of.get(cid, "")).strip(), set())
+            several += len(sp) > 1
+            unknown += not sp
+        out[cid] = next(iter(sp)) if len(sp) == 1 else None
+    if several:
+        print(f"match_species: {several} claims of papers naming several species and not in claims/claim_species.tsv;"
+              " no restriction for them")
+    if unknown:
+        print(f"match_species: {unknown} claims without a species (claims/claim_species.tsv, inventory/papers.tsv);"
+              " no restriction for them")
+    return out
+
+
+def species_notes(claim_ids, papers_of, ds):
+    """claim id -> note for the claims of another species than dataset ds (empty when match_species is off)."""
+    if not MATCH_SPECIES:
+        return {}
+    ds_sp = dataset_species(ds)
+    if ds_sp is None:
+        return {}
+    return {cid: f"other species ({sp} claim, {ds_sp} data)"
+            for cid, sp in claim_species(claim_ids, papers_of).items() if sp is not None and sp != ds_sp}
+
+
 SIG_COLUMNS = ["signature_id", "paper", "claim_ids", "kind", "cell_type", "gene", "gene_reported", "variant"]
 
 
@@ -818,10 +896,16 @@ def run(mode, ds, part="all", out_dir=None):
         reg = todo.claim_id.map(lambda i: target_regions(
             claims_all.region.get(i) if isinstance(claims_all.region.get(i), list) else [claims_all.region.get(i)], have))
         todo["regions"], todo["region_match"] = reg.str[0].str.join(";"), reg.str[1]
+    other_species = species_notes(list(todo.claim_id), claims_all.paper.to_dict() if "paper" in claims_all else {},
+                                  ds)
     rows = []
     for c in todo.itertuples():
         if c.status != "ok":
             rows.append({"claim_id": c.claim_id, "dataset": ds, "outcome": "not_testable", "note": c.status})
+            continue
+        if c.claim_id in other_species:  # [tests] match_species: not tested (test_claim not called, no draws)
+            rows.append({"claim_id": c.claim_id, "dataset": ds, "contrast": c.contrast, "outcome": "not_testable",
+                         "note": other_species[c.claim_id]})
             continue
         extra = {"region_match": c.region_match} if mode == "cross" else {}
         for r in test_claim(c, ds, sig[sig.claim_id.eq(c.claim_id)], claims_all.loc[c.claim_id]):

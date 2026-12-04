@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.3 (2026-12-04)
+
+- `[tests] match_species = true` (opt-in; default false, nothing changes without it): a claim is tested only in
+  datasets of its own species, in `tests internal` and `tests cross`. Claim species come from
+  `claims/claim_species.tsv` (claim_id, species; `any`: no restriction), else from the `species` of the claim's paper
+  in `inventory/papers.tsv` when it names one species (several, e.g. "human + mouse", or none: no restriction, with a
+  count printed). Dataset species come from the `species` column of `inventory/datasets.tsv` (keyed by `dataset`,
+  else `cohort`; missing: no restriction, with a warning). A pair of different species is `not_testable` with the
+  note "other species (<claim species> claim, <dataset species> data)"; its test is not run, so no random draws.
+- `oktopy supplements --only REGEX` no longer stops with KeyError 'paper' when REGEX matches no file of any paper: it
+  prints "no files matched" and writes nothing. Help and docstring say that `--only` is a full match (`re.fullmatch`).
+
 ## 0.3.2 (2026-12-02)
 
 - `oktopy multiverse summary` no longer stops on a dataset whose re-tests are all not testable (no DE fits), whose

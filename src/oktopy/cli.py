@@ -10,7 +10,8 @@ Claims
   schema      write claims/schema/*.json from config/schema.toml
   merge       validate the per-paper claim files and merge them (claims/claims.yaml, claims.tsv, validation.tsv)
   contexts    map every claim to its dataset, regions, cell classes and contrast (claims/contexts.tsv)
-  supplements [--list] [PAPER...]: list (--list) or download the papers' supplementary files (raw/supplements/)
+  supplements [--list] [--only REGEX] [PAPER...]: list (--list) or download the papers' supplementary files
+              (raw/supplements/); --only: file names matching REGEX in full (re.fullmatch)
   signatures  claim gene signatures for the re-tests: curated claims/signatures/*.tsv plus the genes each claim names
 Data, per dataset
   harmonise   DATASET: run the dataset's loader, check the schema, label cell classes, write harmonised files

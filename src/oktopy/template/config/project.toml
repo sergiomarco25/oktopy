@@ -56,6 +56,9 @@ signatures_per_class = true
 min_score_genes = 2
 # Claims with the contrast "sex" are tested within each sex (claims/CURATED_TESTS.md); none: not testable
 # sex = { column = "sex", contrast = "case_vs_control" }
+# Fields mixing species: test a claim only in datasets of its species (claims/claim_species.tsv claim_id/species, else
+# the paper's species in inventory/papers.tsv; datasets: species column of inventory/datasets.tsv). Default false.
+# match_species = true
 
 [atlas]
 # The atlas page (oktopy atlas -> reports/atlas.html); every key is optional (oktopy.atlas):

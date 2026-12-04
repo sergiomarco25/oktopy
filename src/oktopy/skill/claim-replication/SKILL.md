@@ -103,6 +103,9 @@ template. Agents can extract in parallel (two papers per agent, full text from P
   DE lists split into de_up / de_down with the authors' threshold; state markers top 100; module or pathway members
   when listed. Set `[tests] signatures_per_class = true` and give each row its cell class, so one cell type's list is
   not tested in the others.
+- Fields mixing species (human and mouse datasets): set `[tests] match_species = true`, give `inventory/datasets.tsv`
+  and `inventory/papers.tsv` a `species` column, and list in `claims/claim_species.tsv` (claim_id, species) the claims
+  of papers with several species; a claim is then tested only in datasets of its species.
 - Validate each table against a number the paper reports (count of DEGs, genes shared by cell types) before using it.
 - Claims whose test would not test the claim go to `<paper>_unresolved.tsv` with a reason (see Rules).
 - `oktopy signatures` merges curated tables with the genes the claims name; a curated signature replaces the named
