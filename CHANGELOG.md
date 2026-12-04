@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.3 (unreleased)
+## 0.3.3 (2026-12-04)
 
 - `[tests] match_species = true` (opt-in; default false, nothing changes without it): a claim is tested only in
   datasets of its own species, in `tests internal` and `tests cross`. Claim species come from
