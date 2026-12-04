@@ -249,9 +249,11 @@ def train(group, species, exclude=(), spec=None, seed=0):
         return None
     # features: per reference and state, the genes most raised against the rest of the group (detected in >= 20% of
     # the state's cells), canonical markers left out; their union over references and states
+    # features come from the genes every reference measures, so each state centroid covers every feature
+    common = set.intersection(*[set(g) for _, g, _, _ in per_ref])
     feats = set()
     for ds, g, X, y in per_ref:
-        ok = np.array([x.upper() not in canon for x in g])
+        ok = np.array([x.upper() not in canon and x in common for x in g])
         for st in sorted(set(y) - {OTHER}):
             a, b = X[y == st], X[y != st]
             if a.shape[0] < 20 or b.shape[0] < 20:
@@ -276,7 +278,7 @@ def train(group, species, exclude=(), spec=None, seed=0):
                 continue
             tot.loc[st, have] += np.asarray(sub.mean(0)).ravel()
             cnt.loc[st, have] += 1
-    keep = cnt.min(1) > 0  # a state must be measured on every feature by at least one reference
+    keep = cnt.min(1) > 0  # every state has a reference with >= 20 cells
     cent = (tot[keep] / cnt[keep]).fillna(0.0)
     return {"genes": feats, "states": list(cent.index), "centroids": cent.values, "refs": [r[0] for r in per_ref]}
 
