@@ -64,6 +64,7 @@ file system all nodes can read; keep the project folder (config, claims, code) i
 | `unit_columns` | cell metadata the composition test reads (default: the harmonised schema's donor columns) |
 | `sex` | `{column = "sex", contrast = "<code>"}`: claims with the contrast `sex` are tested within each sex (`claims/sex_claims.tsv`) |
 | `match_species` | `true`: a claim is tested only in datasets of its species (`claims/claim_species.tsv` claim_id/species, else the paper's `species` in `inventory/papers.tsv`; datasets: `species` in `inventory/datasets.tsv`); other pairs are not testable. Default false |
+| `states` | `true`: claims about subpopulations are tested on state labels (`config/states.toml`, `claims/state_claims.tsv`; [states.md](states.md)). Default false |
 
 ### `[rating]`
 | key | meaning |

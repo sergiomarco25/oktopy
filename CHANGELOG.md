@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+- Subpopulation claims (`oktopy.states`, opt-in with `[tests] states = true`; docs/states.md). `config/states.toml`
+  lists groups of cell classes and their states (species, canonical markers, patterns that map a claim's cell_state
+  to a state) and each reference dataset's author labels per group. `oktopy states DATASET...` labels every group:
+  author labels where the dataset has a map, else labels transferred from the references of the same species
+  (nearest centroid, Spearman over marker genes learned per state; canonical markers are never features). Per
+  dataset and state the AUROC of the canonical markers is reported, and transferred states below `min_auc` are not
+  used. Writes harmonised/states/ and a state pseudobulk; `oktopy pseudobulk` exports states as classes
+  `state_<name>` for the DE cache. `oktopy states validate` predicts each reference from the others.
+- New re-tests for claims mapped to a state (claims/state_claims.tsv or the state's patterns): `state_share` (share of
+  its group per unit), `state_expression` (the claim's genes in the state's pseudobulk) and `state_versus` (state A
+  against state B or the rest of the group in the same units, Wilcoxon signed-rank; on transferred labels the
+  transfer's own genes are left out). Rows carry `state` and `state_source` (author / transferred), which the store
+  keeps when present.
+- Rating rules 2.2.0: a test on transferred state labels counts as indirect ("transferred state labels"). Recorded
+  only by projects with `[tests] states = true`; others keep 2.1.1 / 2.0.0 and their ratings.
+- `oktopy run` has a `states` step after harmonise (empty unless the switch is on). The author-label share test is
+  now `retest.share_from_labels` (same results).
+- With the switch off every output of the worked example is identical to 0.3.3 (except the atlas build time).
+
 ## 0.3.3 (2026-12-04)
 
 - `[tests] match_species = true` (opt-in; default false, nothing changes without it): a claim is tested only in

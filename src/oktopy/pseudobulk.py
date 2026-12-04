@@ -7,7 +7,8 @@ nuclei of the unit), units.tsv (unit metadata, donor-level extras of config/harm
 "case" / "ref" / empty), manifest.tsv. Datasets mixing sorted and unsorted nuclei (obs `enrichment`): the
 `sorted_classes` of config/harmonise.toml use sorted units, every other class unsorted units, and "ALL" sums the
 unsorted nuclei only (sorted ones would over-represent the sorted class). A dataset of sorted nuclei only (e.g. a
-microglia release) has no "ALL": its nuclei are not the tissue.
+microglia release) has no "ALL": its nuclei are not the tissue. With `[tests] states = true` the states of
+oktopy.states are exported too, as classes "state_<name>" (harmonised/pseudobulk/<dataset>_states.h5ad).
 """
 import sys
 
@@ -34,6 +35,27 @@ def donor_extras(ds):
     obs = ad.read_h5ad(H / f"{ds}.h5ad", backed="r").obs
     keep = [c for c in DONOR_EXTRAS if c in obs]
     return obs.groupby("donor", observed=True)[keep].first() if keep else pd.DataFrame(index=obs.donor.unique())
+
+
+def state_blocks(ds, reg, units):
+    """[tests] states: one block per state of the region from harmonised/pseudobulk/<ds>_states.h5ad (oktopy.states),
+    as the pseudo class "state_<name>", units with >= MIN_CELLS cells; none when the switch is off or nothing exists."""
+    if not cfg.CONFIG.get("tests", {}).get("states", False):
+        return []
+    f = H / "pseudobulk" / f"{ds}_states.h5ad"
+    if not f.is_file():
+        return []
+    from oktopy.states import GROUP_TOTAL, OTHER, state_class
+    sp_ = ad.read_h5ad(f)
+    o = sp_.obs
+    out = []
+    for st in sorted(set(o.state.astype(str)) - {GROUP_TOTAL, OTHER}):
+        u = (o.donor.astype(str) + "|" + o.region.astype(str)).values
+        m = o.state.astype(str).eq(st).values & o.region.astype(str).eq(reg).values & (o.n_cells.values >= MIN_CELLS) \
+            & np.isin(u, list(units))
+        if m.sum() >= 4:
+            out.append((state_class(st), sp_.X[np.where(m)[0]], u[m], o.n_cells.values[m]))
+    return out
 
 
 def export(ds):
@@ -75,6 +97,7 @@ def export(ds):
                 (pb.obs.n_cells.values >= MIN_CELLS)
             if m.sum() >= 4:
                 blocks.append((cls, pb.X[np.where(m)[0]], pb.obs.unit.values[m], pb.obs.n_cells.values[m]))
+        blocks += state_blocks(ds, reg, set(units))
         for cls, X, u, n in blocks:
             X = sp.csr_matrix(X)
             expressed = np.asarray((X > 0).sum(0)).ravel() >= 3

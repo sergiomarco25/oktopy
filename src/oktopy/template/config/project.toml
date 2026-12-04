@@ -59,6 +59,9 @@ min_score_genes = 2
 # Fields mixing species: test a claim only in datasets of its species (claims/claim_species.tsv claim_id/species, else
 # the paper's species in inventory/papers.tsv; datasets: species column of inventory/datasets.tsv). Default false.
 # match_species = true
+# Claims about subpopulations (states under the broad classes): tested on state labels (config/states.toml, author
+# labels or labels transferred from other datasets; claims/state_claims.tsv). Default false.
+# states = true
 
 [atlas]
 # The atlas page (oktopy atlas -> reports/atlas.html); every key is optional (oktopy.atlas):
