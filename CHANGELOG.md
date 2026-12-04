@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 (unreleased)
+## 0.4.0 (2026-12-04)
 
 - Subpopulation claims (`oktopy.states`, opt-in with `[tests] states = true`; docs/states.md). `config/states.toml`
   lists groups of cell classes and their states (species, canonical markers, patterns that map a claim's cell_state
@@ -19,7 +19,10 @@
   only by projects with `[tests] states = true`; others keep 2.1.1 / 2.0.0 and their ratings.
 - `oktopy run` has a `states` step after harmonise (empty unless the switch is on). The author-label share test is
   now `retest.share_from_labels` (same results).
-- With the switch off every output of the worked example is identical to 0.3.3 (except the atlas build time).
+- With the switch off every output of the worked example is identical to 0.3.3 (except the atlas build time). The
+  PD and AD projects re-run from tests to the rated store with 0.3.3 and 0.4.0 give byte-identical test, rating and
+  store tables; only claim_meta.tsv differs, in the last digits (at most 3e-13 relative, the two runs
+  were on different nodes; the meta-analysis code is unchanged).
 
 ## 0.3.3 (2026-12-04)
 
