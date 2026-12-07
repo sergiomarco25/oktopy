@@ -17,6 +17,8 @@ config/project.toml [atlas], all optional:
   key_findings                   [{label, title, text, href}] cards on the overview
   graph_start                    knowledge-graph node ids to start from
   template                       a project's own page (path from the repository); default the engine's
+  dataset_kind, data_note        wording of the datasets page and the data section (default: single-nucleus,
+                                 brain-bank ancestry note)
   extras                         "module:function(data, public)" returning tables a project adds (composition,
                                  programmes, regions, specificity, genetics, genes, pathways; see the template)
   out                            output path (default reports/atlas.html)
@@ -41,7 +43,8 @@ ROOT = cfg.REPO
 ATLAS = cfg.CONFIG.get("atlas", {})
 TEMPLATE = Path(__file__).with_name("atlas_template.html")
 FIELD_KEYS = ("title", "headline", "lead", "crumb", "disease", "case_label", "scope", "examples", "ask_placeholder",
-              "stop_words", "region_groups", "region_group_of", "key_findings", "graph_start", "regions_label")
+              "stop_words", "region_groups", "region_group_of", "key_findings", "graph_start", "regions_label",
+              "dataset_kind", "data_note")
 
 
 def recs(df, digits=4):
@@ -179,7 +182,13 @@ def data(db, public=False):
         papers=recs(s["papers"]), gene_claims=s["gene_claims"], info={k: str(v) for k, v in s["info"].items()},
         stats=stats(claims, s["datasets"]), cell_order=cells + ["ALL"], field=field(), contrast_labels=contrast_labels(db),
         public=bool(public), links={"question_form": question_form()} if public else {},
-        kg=knowledge_graph(db, public))
+        kg=knowledge_graph(db, public), **species_split())
+
+
+def species_split():
+    """With [tests] match_species the page splits claims, statements and datasets by species (claim organisms from
+    claims/claim_species.tsv); without it nothing is added and the page is as before."""
+    return {"species_split": True} if cfg.CONFIG.get("tests", {}).get("match_species", False) else {}
 
 
 def render(d, template=TEMPLATE):

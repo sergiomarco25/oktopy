@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+- Atlas split by species when `[tests] match_species = true`: claims take their species from
+  claims/claim_species.tsv (else the paper's), datasets from inventory/datasets.tsv; the overview shows each
+  species' claims and consensus statements side by side, the claims explorer filters by species (dataset columns of
+  that species), consensus statements and datasets are grouped by species, and the Ask records name the species.
+- Consensus statements with the verdicts "inconclusive" and "not yet tested" get their own groups.
+- `[atlas] dataset_kind` and `data_note` set the datasets wording (defaults unchanged).
+- Without `match_species` the store and the page are as in 0.4.0.
+
 ## 0.4.0 (2026-12-04)
 
 - Subpopulation claims (`oktopy.states`, opt-in with `[tests] states = true`; docs/states.md). `config/states.toml`
