@@ -24,7 +24,7 @@ workdir: str(ROOT)
 H = CFG["HARMONISED"]
 R = CFG["RESULTS"]
 DS = CFG["DATASETS"]
-NOT_PAPERS = {"claims", "findings", "background", "questions"}
+NOT_PAPERS = {"claims", "findings", "background", "questions", "synthesis"}
 PAPER_CLAIMS = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "claims").glob("*.yaml") if p.stem not in NOT_PAPERS)
 CURATED = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "claims" / "signatures").glob("*.tsv")
                  if not p.name.endswith("_unresolved.tsv")) if (ROOT / "claims" / "signatures").is_dir() else []

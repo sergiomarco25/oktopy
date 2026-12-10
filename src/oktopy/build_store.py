@@ -29,6 +29,7 @@ import yaml
 
 from oktopy import config as cfg
 from oktopy import contrasts as _contrasts
+from oktopy import synthesis
 from oktopy.contexts import CONTRAST_LABELS
 
 ROOT = cfg.REPO
@@ -336,9 +337,11 @@ def load_questions():
 
 
 # ---------------------------------------------------------------- relations
-def relations(struct, claims):
+def relations(struct, claims, curated=True):
+    """Curated statement relations (claims/consensus_statements.tsv; not read when [synthesis] is on, which makes
+    its own) and computed agreements and conflicts between composition claims."""
     rel = []
-    cs = _read_tsv(ROOT / "claims" / "consensus_statements.tsv", ["id", "statement", "short", "our_evidence", "verdict",
+    cs = _read_tsv(ROOT / "claims" / ("consensus_statements.tsv" if curated else "-"), ["id", "statement", "short", "our_evidence", "verdict",
                                                                     "supporting_claims", "opposing_claims"]).fillna("")
     stmts = cs[["id", "statement", "short", "our_evidence", "verdict"]].rename(columns={"id": "statement_id"})
     for _, r in cs.iterrows():
@@ -454,7 +457,8 @@ def main():
         tests[c] = pd.to_numeric(tests[c], errors="coerce") if c in tests else np.nan
     if len(ftests):
         tests = pd.concat([tests, ftests], ignore_index=True)
-    rel, stmts = relations(struct, claims)
+    syn = synthesis.settings(cfg.CONFIG)
+    rel, stmts = relations(struct, claims, curated=syn is None)
     ev_cols = ["claim_id", "rank", "tier", "kind", "themes", "own_data_outcome", "k", "n_reproduced",
                "n_direction_only", "n_not_reproduced", "n_contradicted", "share_reproducing", "z", "p", "I2",
                "same_region_k", "same_region_rep", "other_region_k", "other_region_rep", "robustness"]
@@ -506,6 +510,17 @@ def main():
     for c in rcols:  # not rated yet: the columns exist, empty
         if c not in full:
             full[c] = None
+    syn_tables = {}
+    if syn is not None:  # [synthesis]: statements over groups of claims, strata, landing narrative (docs/synthesis.md)
+        res = synthesis.build(syn, ROOT, full, tests[["claim_id", "dataset", "outcome"]], datasets)
+        s_stmts, s_rel = synthesis.consensus_tables(res)
+        stmts, rel = s_stmts, pd.concat([s_rel, rel], ignore_index=True)
+        res["statements"].to_csv(OUT_GIT / "synthesis_statements.tsv", sep="\t", index=False)
+        res["problems"].to_csv(OUT_GIT / "synthesis_check.tsv", sep="\t", index=False)
+        problems += [(r.item, "synthesis", f"{r.level}: {r.problem}") for r in res["problems"].itertuples()]
+        syn_tables = dict(synthesis_statement=res["statements"], synthesis_member=res["members"],
+                          synthesis_stratum=res["strata"], synthesis_section=res["sections"],
+                          synthesis_claim_stratum=res["claim_stratum"], synthesis_dataset_stratum=res["dataset_stratum"])
 
     # ---- write git outputs
     struct.drop(columns=["context_text", "evidence_text"]).to_csv(OUT_GIT / "claim_structure.tsv", sep="\t",
@@ -529,7 +544,7 @@ def main():
     tables = dict(claim=full, dataset=datasets, donor_group=donor_groups, source=sources,
                   claim_dataset=tests, claim_summary=ev_sum, claim_relation=rel, consensus_statement=stmts,
                   signature=sig_meta, claim_signature=sig_claim, signature_gene=sig_gene,
-                  source_discrepancy=disc, question=load_questions(), background=load_background())
+                  source_discrepancy=disc, question=load_questions(), background=load_background(), **syn_tables)
     for k in ("regions", "cell_types", "diseases", "assays", "organisms"):
         tables[f"vocab_{k}"] = _read_tsv(VOCAB / f"{k}.tsv", VOCAB_COLS)
     tables["vocab_contrasts"] = pd.DataFrame([dict(code=k, kind=v[0], case_group=v[1], reference_group=v[2])

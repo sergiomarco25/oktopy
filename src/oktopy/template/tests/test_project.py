@@ -17,7 +17,7 @@ import oktopy  # noqa: E402
 from oktopy import config as cfg  # noqa: E402
 from oktopy import schema  # noqa: E402
 
-NOT_PAPERS = {"claims", "findings", "background", "questions"}
+NOT_PAPERS = {"claims", "findings", "background", "questions", "synthesis"}
 
 
 def test_oktopy_version_matches_the_pin():

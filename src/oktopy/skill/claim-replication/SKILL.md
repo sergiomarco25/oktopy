@@ -138,8 +138,9 @@ template. Agents can extract in parallel (two papers per agent, full text from P
   material; Pages from `docs/`; Zenodo for the store, under the user's account.
 
 ### Optional layers
-Findings of the project's own analyses rated like claims (`claims/findings.yaml`), consensus statements over groups of
-claims, reference knowledge from other evidence types (`claims/background.yaml`), and the question loop (atlas
+Findings of the project's own analyses rated like claims (`claims/findings.yaml`), statements over groups of claims
+with a landing summary (`[synthesis]`: claims/synthesis.yaml rated from the members' verdicts, strata such as species
+or tissue, and claims/narrative.md whose numbers and citations `oktopy synthesis` checks; docs/synthesis.md), reference knowledge from other evidence types (`claims/background.yaml`), and the question loop (atlas
 questions -> new analysis -> finding).
 
 ## Rules (hold in every field)

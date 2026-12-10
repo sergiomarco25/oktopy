@@ -8,6 +8,16 @@
 - Consensus statements with the verdicts "inconclusive" and "not yet tested" get their own groups.
 - `[atlas] dataset_kind` and `data_note` set the datasets wording (defaults unchanged).
 - Without `match_species` the store and the page are as in 0.4.0.
+- Synthesis layer (`oktopy.synthesis`, opt-in with a `[synthesis]` table; docs/synthesis.md): statements over
+  groups of claims in claims/synthesis.yaml (supporting and opposing members, optional stratum), rated from their
+  members' verdicts by one rule (synthesis rules 1.0: supported, partly supported, contested, inconclusive,
+  contradicted, not yet tested, with a certainty), divided by configurable strata (rules on claim and dataset
+  columns, e.g. organisms and regions), and a landing narrative (claims/narrative.md) whose numbers are placeholders
+  filled from the store and whose citations are checked against the statements' and claims' verdicts. `oktopy
+  synthesis` checks both (`--draft` prints a skeleton); `oktopy store` writes claims/store/synthesis_statements.tsv,
+  synthesis_check.tsv and the store tables synthesis_*, and the statements replace claims/consensus_statements.tsv.
+  The atlas then opens on a Summary page: overview, one section per stratum with its statements, then the claims.
+- Without `[synthesis]` the store and the page are as before (the Summary item is hidden).
 
 ## 0.4.0 (2026-12-04)
 

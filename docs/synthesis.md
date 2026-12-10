@@ -77,10 +77,10 @@ With F, A and U the sums and T = F + A + U:
 |---|---|
 | T = 0 | **not yet tested** |
 | A = 0 and F ≥ 2/3 · T | **supported** |
-| A = 0 and 0 < F < 2/3 · T | **partly supported** |
+| A = 0 and 1/3 · T ≤ F < 2/3 · T | **partly supported** |
 | F > 0 and A > 0 | **contested** |
 | F = 0 and A ≥ 2/3 · T | **contradicted** |
-| otherwise (F = 0) | **inconclusive** |
+| otherwise | **inconclusive** |
 
 **Certainty** (supported, partly supported, contradicted; none otherwise) is the median certainty of the *deciding*
 members (those giving weight to the verdict's side: *for* for supported and partly supported, *against* for

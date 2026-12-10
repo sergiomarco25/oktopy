@@ -182,13 +182,31 @@ def data(db, public=False):
         papers=recs(s["papers"]), gene_claims=s["gene_claims"], info={k: str(v) for k, v in s["info"].items()},
         stats=stats(claims, s["datasets"]), cell_order=cells + ["ALL"], field=field(), contrast_labels=contrast_labels(db),
         public=bool(public), links={"question_form": question_form()} if public else {},
-        kg=knowledge_graph(db, public), **species_split())
+        kg=knowledge_graph(db, public), **species_split(), **synthesis_data(db))
 
 
 def species_split():
     """With [tests] match_species the page splits claims, statements and datasets by species (claim organisms from
     claims/claim_species.tsv); without it nothing is added and the page is as before."""
     return {"species_split": True} if cfg.CONFIG.get("tests", {}).get("match_species", False) else {}
+
+
+def synthesis_data(db):
+    """The synthesis layer of a store built with [synthesis] (docs/synthesis.md): statements, members, strata and the
+    landing narrative; the page then opens on the summary. A store without it adds nothing and the page is as before."""
+    con = sqlite3.connect(db)
+    have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'synthesis_%'")}
+    if "synthesis_statement" not in have:
+        con.close()
+        return {}
+    out = {k: recs(pd.read_sql(f"SELECT * FROM synthesis_{t}", con))
+           for k, t in (("statements", "statement"), ("members", "member"), ("strata", "stratum"), ("sections", "section"))}
+    for k in ("claim_stratum", "dataset_stratum"):
+        if f"synthesis_{k}" in have:
+            t = pd.read_sql(f"SELECT * FROM synthesis_{k}", con).dropna()
+            out[k] = dict(zip(t.iloc[:, 0], t.iloc[:, 1]))
+    con.close()
+    return {"synthesis": out}
 
 
 def render(d, template=TEMPLATE):
