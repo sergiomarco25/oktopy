@@ -113,6 +113,8 @@ def build(cfg_s, root, claims, tests, datasets):
     sids = [s["id"] for s in strata]
     labels = {s["id"]: s.get("label", s["id"]) for s in strata} | {"across": across["label"]}
     claims = claims.copy()
+    v = claims["verdict"]  # a claim not rated yet (NaN from the store's left join, None from sqlite) is Untested
+    claims["verdict"] = v.where(v.notna() & v.astype(str).str.strip().ne(""), "Untested")
     claims["stratum"] = [stratum_of(r, strata, "claims") for r in claims.to_dict("records")]
     datasets = datasets.copy()
     datasets["stratum"] = [stratum_of(r, strata, "datasets") for r in datasets.to_dict("records")]
@@ -123,7 +125,10 @@ def build(cfg_s, root, claims, tests, datasets):
 
     rows, members = [], []
     seen = set()
-    for s in load_statements(root / cfg_s.get("statements", "claims/synthesis.yaml")):
+    sfile = root / cfg_s.get("statements", "claims/synthesis.yaml")
+    if not sfile.exists():
+        problems.append(("error", sfile.name, "no statements file"))
+    for s in load_statements(sfile):
         sid = str(s.get("id", "")).strip()
         if not sid or sid in seen:
             problems.append(("error", sid or "?", "statement without an id, or a duplicate id"))
@@ -203,9 +208,29 @@ BARE_NUMBER = re.compile(r"(?<![\w.\-])\d+(?:[.,]\d+)?%?(?![\w\-])")
 HEAD = re.compile(r"^##\s+([A-Za-z0-9_\-]+)\s*:\s*(.+?)\s*$")
 
 
+ABBREV = re.compile(r"\b(?:e\.g|i\.e|vs|cf|approx|ca|al|Fig|resp)\.", re.I)
+
+
 def sentences(text):
-    t = re.sub(r"\s+", " ", text).strip()
-    return [s for s in re.split(r"(?<=[.!?])\s+(?=[A-Z\[{(])", t) if s.strip()]
+    """Sentences of a text; abbreviations such as e.g., i.e., vs. and et al. do not end one."""
+    t = ABBREV.sub(lambda m: m.group(0).replace(".", "\0"), re.sub(r"\s+", " ", text).strip())
+    return [s.replace("\0", ".") for s in re.split(r"(?<=[.!?])\s+(?=[A-Z\[{(])", t) if s.strip()]
+
+
+def units(md):
+    """The checked units of a section: each list item on its own, the paragraph text split into sentences."""
+    out, para, items = [], [], []
+    for line in md.splitlines() + [""]:
+        if re.match(r"^\s*[-*]\s+", line):
+            items.append(re.sub(r"^\s*[-*]\s+", "", line))
+        elif items and line.startswith("  ") and line.strip():
+            items[-1] += " " + line.strip()
+        elif line.strip():
+            para.append(line)
+        else:
+            out += sentences(" ".join(para)) + [s for it in items for s in sentences(it)]
+            para, items = [], []
+    return out
 
 
 def narrative(path, stmts, claims, values, sids, problems):
@@ -224,6 +249,8 @@ def narrative(path, stmts, claims, values, sids, problems):
         if m:
             cur = dict(section=m.group(1), title=m.group(2), lines=[])
             secs.append(cur)
+        elif line.startswith("## "):
+            problems.append(("error", path.name, f"heading without an id, write '## id: title': {line[:60]}"))
         elif cur is not None:
             cur["lines"].append(line)
         elif line.strip() and not line.startswith("#"):
@@ -254,7 +281,7 @@ def narrative(path, stmts, claims, values, sids, problems):
             problems.append(("error", item, f"numbers typed in the text ({', '.join(sorted(set(bare))[:6])}): use "
                                             "placeholders, numbers come from the store"))
         if sec != "overview":
-            for sent in sentences(re.sub(r"^\s*[-*]\s+", "", md, flags=re.M)):
+            for sent in units(md):
                 if not CITE.search(sent) and not sent.rstrip().endswith(":"):
                     problems.append(("error", item, f"sentence without a citation: {sent[:90]}"))
         out.append(dict(section=sec, title=s["title"], stratum=sec if sec in sids else "", order=i, markdown=md,
@@ -270,11 +297,12 @@ def render(md, values, S, CV):
         t = _html.escape(t, quote=False)
         t = PLACE.sub(lambda m: f"{values[m.group(1)]:,}" if isinstance(values.get(m.group(1)), int)
                       else _html.escape(str(values.get(m.group(1), m.group(0)))), t)
-        t = CITE.sub(lambda m: (f'<a class="cite" href="#statement/{_html.escape(m.group(1).strip())}" '
-                                f'data-v="{_html.escape(S[m.group(1).strip()])}">{_html.escape(m.group(1).strip())}</a>'
-                                if m.group(1).strip() in S else
-                                f'<a class="cite" href="#claim/{_html.escape(m.group(1).strip())}">'
-                                f'{_html.escape(m.group(1).strip())}</a>'), t)
+        def cite(m):
+            i = _html.unescape(m.group(1).strip())
+            e = _html.escape(i)
+            return (f'<a class="cite" href="#statement/{e}" data-v="{_html.escape(S[i])}">{e}</a>' if i in S
+                    else f'<a class="cite" href="#claim/{e}">{e}</a>')
+        t = CITE.sub(cite, t)
         t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
         return re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"<i>\1</i>", t)
     html, para, items = [], [], []

@@ -121,3 +121,23 @@ def test_off_is_unchanged(store_db):
     con.close()
     assert not any(n.startswith("synthesis_") for n in names)
     assert atlas.synthesis_data(store_db) == {}
+
+
+def test_unrated_members_are_untested(tmp_path):
+    res = _project(tmp_path, STMTS, "## overview: O\nText.\n")
+    st = res["statements"].set_index("statement_id")
+    assert st.loc["S3", "tested"] == 0 and st.loc["S3", "member_verdicts"] == "1 Untested"  # m1 verdict None
+
+
+def test_list_items_abbreviations_headings(tmp_path):
+    res = _project(tmp_path, STMTS, "## overview: O\nText.\n\n## h: Human\n- X rises [[S1|supported]]\n"
+                   "- Y falls in other cells\n\nCells rise, e.g. Fibroblasts, vs. controls [[S2|supported]].\n\n"
+                   "## Bad heading\n")
+    errs = list(res["problems"][res["problems"].level == "error"].problem)
+    assert sum("sentence without a citation" in e for e in errs) == 1 and any("Y falls" in e for e in errs)
+    assert any("heading without an id" in e for e in errs)
+
+
+def test_sentences():
+    assert sy.sentences("A rises, e.g. B. Then C [[x]]. Smith et al. Found it.") == ["A rises, e.g. B.", "Then C [[x]].",
+                                                                                   "Smith et al. Found it."]

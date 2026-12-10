@@ -127,9 +127,9 @@ a.cite,span.cite{display:inline-block;font-size:11.5px;padding:0 6px;border-radi
 .stlist{list-style:none;margin:4px 0;padding:0}.stlist li{padding:5px 0;border-top:1px solid var(--grid);cursor:pointer;font-size:13.5px}.stlist li:hover{color:var(--accent)}
 .spband{margin:26px 0 6px;padding-top:12px;border-top:2px solid var(--line)}.spband h2{margin:0}
 .narr p{margin:8px 0;line-height:1.6}.narr ul{margin:6px 0 6px 18px;padding:0}.narr li{margin:4px 0;line-height:1.5}
-a.cite{font-size:11.5px;padding:0 5px;border-radius:6px;background:var(--bg);color:var(--ink2);text-decoration:none;white-space:nowrap;border-left:3px solid var(--none)}
-a.cite:hover{color:var(--accent)}a.cite[data-v^="supported"]{border-left-color:var(--good)}a.cite[data-v^="partly"]{border-left-color:var(--warn)}
-a.cite[data-v^="contested"]{border-left-color:var(--warn)}a.cite[data-v^="contradicted"]{border-left-color:var(--crit)}a.cite[data-v^="not yet"]{border-left-color:var(--untested)}
+.narr a.cite{font-size:11.5px;padding:0 5px;border-radius:6px;background:var(--bg);color:var(--ink2);text-decoration:none;white-space:nowrap;border-left:3px solid var(--none)}
+.narr a.cite:hover{color:var(--accent)}.narr a.cite[data-v^="supported"]{border-left-color:var(--good)}.narr a.cite[data-v^="partly"]{border-left-color:var(--warn)}
+.narr a.cite[data-v^="contested"]{border-left-color:var(--warn)}.narr a.cite[data-v^="contradicted"]{border-left-color:var(--crit)}.narr a.cite[data-v^="not yet"]{border-left-color:var(--untested)}
 .stratum{margin-top:18px}.stratum .stats{color:var(--ink2);font-size:13px;margin:2px 0 8px}
 .statecard{border-left:4px solid var(--line)}
 .kgwrap{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:22px;align-items:start}
@@ -212,9 +212,9 @@ const SYN_ST = SYN ? Object.fromEntries(SYN.statements.map(s => [s.statement_id,
 const SYN_STRATA = SYN ? [...SYN.strata].sort((a, b) => a.order - b.order) : [];
 const SYN_LAB = Object.fromEntries(SYN_STRATA.map(s => [s.stratum, s.label]));
 // statements grouped into bands: by stratum with synthesis, else by species with the species split
-const BAND = SYN ? {list: SYN_STRATA.map(s => s.stratum), of: s => (SYN_ST[s.statement_id] || {}).stratum || "across", name: id => SYN_LAB[id] || id}
+const BAND = SYN ? {list: SYN_STRATA.map(s => s.stratum), of: s => { const t = (SYN_ST[s.statement_id] || {}).stratum; return SYN_LAB[t] ? t : "across"; }, name: id => SYN_LAB[id] || id}
   : SPLIT ? {list: [...SPECIES, "across"], of: s => stmtSp(s), name: spName} : null;
-const bandPill = id => `<span class="pill ${SYN ? (/mouse|animal|model/i.test(BAND.name(id)) ? "sp-mouse" : id === "across" ? "sp-across" : "") : "sp-" + esc(id)}" style="font-size:11px">${esc(BAND.name(id))}</span> `;
+const bandPill = id => `<span class="pill ${SYN ? (id === "across" ? "sp-across" : /mouse|animal|model/i.test(BAND.name(id)) ? "sp-mouse" : "") : "sp-" + esc(id)}" style="font-size:11px">${esc(BAND.name(id))}</span> `;
 
 // ------------------------------------------------------------------ chart primitives (SVG strings)
 function niceMax(v) { const m = Math.max(v, 1e-6), p = Math.pow(10, Math.floor(Math.log10(m))), f = m / p; return ([1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(x => f <= x + 1e-9)) * p; }
@@ -402,8 +402,8 @@ function secSpecies() {
     return `<div><h3>${spPill(sp)}${cl.length} claims · ${ds.length} datasets · ${ds.reduce((a, d) => a + (+d.n_donors || 0), 0).toLocaleString()} ${sp === "human" ? "donors" : "animals or donors"}</h3>
     ${stacked([{label: "claims", href: "#claims?species=" + sp, segs: rsegs(cl)}], {width: 560, labelW: 70})}
     ${st.length ? `<div class="sub" style="margin:10px 0 2px">${st.length} consensus statements</div><ul class="stlist">${st.map(s => `<li data-href="#statement/${enc(s.statement_id)}"><span class="badge"><i style="background:${VERDICT_COL(s.verdict)}"></i>${esc(s.verdict)}</span> ${esc(s.short || s.statement)}</li>`).join("")}</ul>` : ""}
-    <div class="note"><a href="#claims?species=${enc(sp)}">All ${spName(sp).toLowerCase()} claims →</a>${st.length ? ` · <a href="#consensus?species=${enc(sp)}">${spName(sp)} statements →</a>` : ""}</div></div>`; }).join("")}</div>
-  ${(() => { const x = D.statements.filter(s => stmtSp(s) === "across"), n = pub.filter(c => spOfC(c).length > 1).length; return x.length || n ? `<div class="note">${n ? `${n} claims span species. ` : ""}${x.length ? `${x.length} statements compare species: <a href="#consensus?species=across">across species →</a>` : ""}</div>` : ""; })()}</section>`;
+    <div class="note"><a href="#claims?species=${enc(sp)}">All ${spName(sp).toLowerCase()} claims →</a>${st.length ? ` · <a href="${SYN ? "#summary" : "#consensus?species=" + enc(sp)}">${spName(sp)} statements →</a>` : ""}</div></div>`; }).join("")}</div>
+  ${(() => { const x = D.statements.filter(s => stmtSp(s) === "across"), n = pub.filter(c => spOfC(c).length > 1).length; return x.length || n ? `<div class="note">${n ? `${n} claims span species. ` : ""}${x.length ? `${x.length} statements compare species: <a href="${SYN ? "#summary/sum-across" : "#consensus?species=across"}">across species →</a>` : ""}</div>` : ""; })()}</section>`;
 }
 // --- this study's findings, rated like published claims
 function secFindings() {
@@ -646,7 +646,7 @@ pages.region = s => {
 };
 // --- consensus
 const VERDICT_COL = v => (SPLIT || SYN) && /^supported/i.test(v) ? css("--good") : (SPLIT || SYN) && /not yet tested/i.test(v) ? css("--untested") : SYN && /^contested/i.test(v) ? css("--warn") : /established/.test(v) ? css("--good") : /contradict/.test(v) ? css("--crit") : /not|unresolved|weak/.test(v) ? css("--none") : css("--warn");
-const VGROUP = v => /established|^supported|when pooled|loss supported/i.test(v) ? 0 : /partly|loss yes/i.test(v) ? 1 : /^inconclusive|^contested/i.test(v) ? 3 : /^not yet tested/i.test(v) ? 4 : 2;
+const VGROUP = v => /established|^supported|when pooled|loss supported/i.test(v) ? 0 : /partly|loss yes/i.test(v) ? 1 : (SPLIT || SYN) && /^inconclusive|^contested/i.test(v) ? 3 : (SPLIT || SYN) && /^not yet tested/i.test(v) ? 4 : 2;
 const ESTABLISHED_BY = id => (D.background || []).filter(b => (b.establishes || []).includes(id));
 const VRANK = v => /established/i.test(v) ? 0 : /^supported$/i.test(v) ? 1 : /when pooled/i.test(v) ? 2 : 3;
 const BG_OF_STMT = id => (D.background || []).filter(b => (b.statements || []).includes(id));
@@ -721,7 +721,7 @@ pages.summary = () => {
     <div class="tile"><b>${s.tested}</b><span>claims re-tested in the data</span></div>
     <div class="tile"><b>${SYN.statements.length}</b><span>statements the claims add up to</span></div>
   </div>
-  <div class="legend">${VO.filter(v => vc[v]).map(v => `<span><i style="background:${VERDICT_COL(v)}"></i>${vc[v]} ${esc(v)}</span>`).join("")}</div>
+  <div class="legend">${[...VO, ...Object.keys(vc).filter(v => !VO.includes(v))].filter(v => vc[v]).map(v => `<span><i style="background:${VERDICT_COL(v)}"></i>${vc[v]} ${esc(v)}</span>`).join("")}</div>
   <div class="controls">${SYN_STRATA.filter(st => SYN.statements.some(x => x.stratum === st.stratum) || sec(st.stratum)).map(st => `<a class="chip" href="#summary/sum-${enc(st.stratum)}">${esc(st.label)}</a>`).join("")}</div>
   ${SYN_STRATA.map(stratum).join("")}
   ${free.map(x => `<section class="card stratum" id="sum-${esc(x.section)}"><h2>${esc(x.title)}</h2><div class="narr">${x.html}</div></section>`).join("")}

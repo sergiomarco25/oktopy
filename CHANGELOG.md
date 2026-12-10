@@ -1,6 +1,7 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-10)
+
 - Atlas split by species when `[tests] match_species = true`: claims take their species from
   claims/claim_species.tsv (else the paper's), datasets from inventory/datasets.tsv; the overview shows each
   species' claims and consensus statements side by side, the claims explorer filters by species (dataset columns of
@@ -17,7 +18,11 @@
   synthesis` checks both (`--draft` prints a skeleton); `oktopy store` writes claims/store/synthesis_statements.tsv,
   synthesis_check.tsv and the store tables synthesis_*, and the statements replace claims/consensus_statements.tsv.
   The atlas then opens on a Summary page: overview, one section per stratum with its statements, then the claims.
-- Without `[synthesis]` the store and the page are as before (the Summary item is hidden).
+- `oktopy release` recomputes the synthesis from the public store after the re-rating; with private material the
+  curated notes are blanked and a narrative whose checks fail on the public data is left out.
+- `synthesis.yaml` is not read as a paper's claim file (`oktopy merge`, the project template's test and Snakefile).
+- Without `[synthesis]` the store and the page are as in 0.4.0 (the Summary item is hidden): the PD and AD projects'
+  store files, store tables and atlas data are identical (only the build time differs).
 
 ## 0.4.0 (2026-12-04)
 
