@@ -65,6 +65,7 @@ svg .link:hover{text-decoration:underline}
 svg .ax{stroke:var(--line)}svg .gr{stroke:var(--grid)}svg .zero{stroke:var(--muted);stroke-dasharray:3 3}
 [data-href]{cursor:pointer}
 .chip{display:inline-block;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:1px 9px;font-size:12px;margin:2px 3px 2px 0;color:var(--ink2)}
+.chip.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
 a.chip:hover{border-color:var(--accent);text-decoration:none}
 .badge{display:inline-flex;align-items:center;gap:4px;border-radius:4px;padding:0 7px;font-size:11.5px;font-weight:600;border:1px solid var(--line);color:var(--ink);white-space:nowrap}
 .badge i{width:8px;height:8px;border-radius:50%;display:inline-block}
@@ -119,6 +120,17 @@ a.cite,span.cite{display:inline-block;font-size:11.5px;padding:0 6px;border-radi
 .note{font-size:12.5px;color:var(--muted);margin-top:6px}
 .empty{color:var(--muted);padding:18px 0}
 .pill{display:inline-block;padding:2px 8px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:600}
+.pill.sp-mouse{background:#f7ebdc;color:#8a4f10}.pill.sp-across{background:var(--mid);color:var(--ink2)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pill.sp-mouse{background:#3a2b1a;color:#f1b878}}
+:root[data-theme="dark"] .pill.sp-mouse{background:#3a2b1a;color:#f1b878}
+.spgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px}.spgrid h3{margin:0 0 6px}
+.stlist{list-style:none;margin:4px 0;padding:0}.stlist li{padding:5px 0;border-top:1px solid var(--grid);cursor:pointer;font-size:13.5px}.stlist li:hover{color:var(--accent)}
+.spband{margin:26px 0 6px;padding-top:12px;border-top:2px solid var(--line)}.spband h2{margin:0}
+.narr p{margin:8px 0;line-height:1.6}.narr ul{margin:6px 0 6px 18px;padding:0}.narr li{margin:4px 0;line-height:1.5}
+.narr a.cite{font-size:11.5px;padding:0 5px;border-radius:6px;background:var(--bg);color:var(--ink2);text-decoration:none;white-space:nowrap;border-left:3px solid var(--none)}
+.narr a.cite:hover{color:var(--accent)}.narr a.cite[data-v^="supported"]{border-left-color:var(--good)}.narr a.cite[data-v^="partly"]{border-left-color:var(--warn)}
+.narr a.cite[data-v^="contested"]{border-left-color:var(--warn)}.narr a.cite[data-v^="contradicted"]{border-left-color:var(--crit)}.narr a.cite[data-v^="not yet"]{border-left-color:var(--untested)}
+.stratum{margin-top:18px}.stratum .stats{color:var(--ink2);font-size:13px;margin:2px 0 8px}
 .statecard{border-left:4px solid var(--line)}
 .kgwrap{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:22px;align-items:start}
 @media (max-width:900px){.two,.kgwrap{grid-template-columns:1fr}.search input{width:160px}h1{font-size:24px}#sres{width:300px}}
@@ -128,7 +140,7 @@ a.cite,span.cite{display:inline-block;font-size:11.5px;padding:0 6px;border-radi
 <header><div class="bar">
   <span class="brand">__BRAND__</span>
   <nav id="nav">
-    <a data-v="overview" href="#overview">Overview</a><a data-v="ask" href="#ask">Ask</a><a data-v="cells" href="#cells">Cell types</a><a data-v="programmes" href="#programmes">Programmes</a><a data-v="regions" href="#regions">Regions</a><a data-v="consensus" href="#consensus">Consensus</a><a data-v="claims" href="#claims">Claims</a><a data-v="datasets" href="#datasets">Datasets</a><a data-v="genes" href="#genes">Genes</a><a data-v="graph" href="#graph">Graph</a>
+    <a data-v="summary" href="#summary">Summary</a><a data-v="overview" href="#overview">Overview</a><a data-v="ask" href="#ask">Ask</a><a data-v="cells" href="#cells">Cell types</a><a data-v="programmes" href="#programmes">Programmes</a><a data-v="regions" href="#regions">Regions</a><a data-v="consensus" href="#consensus">Consensus</a><a data-v="claims" href="#claims">Claims</a><a data-v="datasets" href="#datasets">Datasets</a><a data-v="genes" href="#genes">Genes</a><a data-v="graph" href="#graph">Graph</a>
   </nav>
   <div class="search"><input id="q" placeholder="Search claims, genes, cells, datasets…" autocomplete="off"><div id="sres"></div></div>
 </div></header>
@@ -141,7 +153,7 @@ const D = /*__DATA__*/null;
 const F = D.field || {};
 for (const [k, v] of Object.entries({prog: [], comp: [], region: [], spec: [], gen: [], het: [], themes: [], genes: [], gsea: [],
   anat: [], sites: {}, programmes: {}, links: {}, background: [], statements: [], relations: [], cell_order: ["ALL"]})) if (D[k] == null) D[k] = v;
-const NAV_OFF = {programmes: !D.prog.length, consensus: !D.statements.length};
+const NAV_OFF = {summary: !D.synthesis, programmes: !D.prog.length, consensus: !D.statements.length};
 document.querySelectorAll("#nav a").forEach(a => { if (NAV_OFF[a.dataset.v]) a.style.display = "none"; });
 const CASES = F.disease || "cases", MAIN = F.main_contrast || "case_vs_control";
 // ------------------------------------------------------------------ indexes
@@ -181,8 +193,28 @@ const certDots = c => { const n = 4 - Math.max(0, CORDER.indexOf(c)); return `<s
 const tierOf = c => `${c.verdict || "Untested"} · ${(c.certainty || "Very low").toLowerCase()}`;
 const ratingBadge = c => `<span class="badge" style="white-space:nowrap"><i style="background:${VCOL(c.verdict)}"></i>${esc(c.verdict || "Untested")}</span> ${certDots(c.certainty || "Very low")}`;
 const isF = c => c.origin === "finding";
-const originBadge = c => isF(c) ? `<span class="pill" style="font-size:11px">This study</span> ` : "";
+const originBadge = c => (isF(c) ? `<span class="pill" style="font-size:11px">This study</span> ` : "") + spBadge(c);
 const ratingScore = c => (VORDER.indexOf(c.verdict || "Untested") + 1) * 10 + CORDER.indexOf(c.certainty || "Very low");
+// species split ([tests] match_species): claims, consensus statements and datasets grouped by species
+const SPLIT = !!D.species_split;
+const SPN = {human: "Human", mouse: "Mouse", rat: "Rat", macaque: "Macaque", across: "Across species"};
+const spName = s => SPN[s] || s;
+const spOfC = c => split(c.organisms);
+const spOfD = d => /mus musculus|mouse/i.test(d.organism || "") ? "mouse" : /rattus|\brat\b/i.test(d.organism || "") ? "rat" : /macac/i.test(d.organism || "") ? "macaque" : "human";
+const SPECIES = SPLIT ? [...new Set(D.claims.flatMap(spOfC))].sort((a, b) => a === "human" ? -1 : b === "human" ? 1 : a.localeCompare(b)) : [];
+const stmtSp = s => { const sp = new Set(D.relations.filter(r => r.b === s.statement_id && r.r.startsWith("supports")).flatMap(r => C[r.a] ? spOfC(C[r.a]) : [])); return sp.size === 1 ? [...sp][0] : "across"; };
+const spPill = s => `<span class="pill sp-${esc(s)}" style="font-size:11px">${esc(spName(s))}</span> `;
+const spBadge = c => SPLIT ? (spOfC(c).length > 1 ? spPill("across") : spOfC(c).map(spPill).join("")) : "";
+// synthesis ([synthesis], docs/synthesis.md): statements rated from their member claims, grouped by stratum, and a
+// checked narrative; the page then opens on the summary
+const SYN = D.synthesis || null;
+const SYN_ST = SYN ? Object.fromEntries(SYN.statements.map(s => [s.statement_id, s])) : {};
+const SYN_STRATA = SYN ? [...SYN.strata].sort((a, b) => a.order - b.order) : [];
+const SYN_LAB = Object.fromEntries(SYN_STRATA.map(s => [s.stratum, s.label]));
+// statements grouped into bands: by stratum with synthesis, else by species with the species split
+const BAND = SYN ? {list: SYN_STRATA.map(s => s.stratum), of: s => { const t = (SYN_ST[s.statement_id] || {}).stratum; return SYN_LAB[t] ? t : "across"; }, name: id => SYN_LAB[id] || id}
+  : SPLIT ? {list: [...SPECIES, "across"], of: s => stmtSp(s), name: spName} : null;
+const bandPill = id => `<span class="pill ${SYN ? (id === "across" ? "sp-across" : /mouse|animal|model/i.test(BAND.name(id)) ? "sp-mouse" : "") : "sp-" + esc(id)}" style="font-size:11px">${esc(BAND.name(id))}</span> `;
 
 // ------------------------------------------------------------------ chart primitives (SVG strings)
 function niceMax(v) { const m = Math.max(v, 1e-6), p = Math.pow(10, Math.floor(Math.log10(m))), f = m / p; return ([1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(x => f <= x + 1e-9)) * p; }
@@ -356,9 +388,23 @@ pages.overview = () => {
     <div class="tile"><b>${s.held}</b><span>supported, ${s.strong} with moderate or high certainty</span></div>
     ${s.findings ? `<div class="tile"><b>${s.findings}</b><span>findings of this study, rated the same way</span></div>` : ""}
   </div>
+  ${secSpecies()}
   ${kf.length ? `<h3>Key findings</h3><div class="findings">${kf.map(f => `<div class="finding" data-href="${esc(f.href || "#claims")}"><span class="k">${esc(f.label || "")}</span><span class="t">${esc(f.title || "")}</span><div class="sub">${esc(f.text || "")}</div></div>`).join("")}</div>` : ""}
   ${secFindings()}${secBackground()}${secComposition()}${secProgrammes()}${secBrain()}${secStages()}${secSpec()}${secGenetics()}${secLiterature()}${secData()}`;
 };
+// --- species: human and mouse evidence side by side ([tests] match_species)
+function secSpecies() {
+  if (!SPLIT) return "";
+  const pub = D.claims.filter(c => !isF(c));
+  return `<section class="card" id="sec-species"><div class="sechead"><div><h2>${SPECIES.map(spName).join(" and ")} evidence, kept apart</h2><p>Each claim is re-tested only in datasets of its own species, so a mouse finding is never counted as human evidence or the reverse. Below, for each species: how its claims fared, and the consensus statements the claims add up to (the statements are the quickest way into the atlas).</p></div></div>
+  <div class="legend">${rsegs(pub).map(g => `<span><i style="background:${g.color}"></i>${g.label}</span>`).join("")}</div>
+  <div class="spgrid">${SPECIES.map(sp => { const cl = pub.filter(c => spOfC(c).length === 1 && spOfC(c)[0] === sp), ds = D.datasets.filter(d => spOfD(d) === sp), st = D.statements.filter(s => stmtSp(s) === sp);
+    return `<div><h3>${spPill(sp)}${cl.length} claims · ${ds.length} datasets · ${ds.reduce((a, d) => a + (+d.n_donors || 0), 0).toLocaleString()} ${sp === "human" ? "donors" : "animals or donors"}</h3>
+    ${stacked([{label: "claims", href: "#claims?species=" + sp, segs: rsegs(cl)}], {width: 560, labelW: 70})}
+    ${st.length ? `<div class="sub" style="margin:10px 0 2px">${st.length} consensus statements</div><ul class="stlist">${st.map(s => `<li data-href="#statement/${enc(s.statement_id)}"><span class="badge"><i style="background:${VERDICT_COL(s.verdict)}"></i>${esc(s.verdict)}</span> ${esc(s.short || s.statement)}</li>`).join("")}</ul>` : ""}
+    <div class="note"><a href="#claims?species=${enc(sp)}">All ${spName(sp).toLowerCase()} claims →</a>${st.length ? ` · <a href="${SYN ? "#summary" : "#consensus?species=" + enc(sp)}">${spName(sp)} statements →</a>` : ""}</div></div>`; }).join("")}</div>
+  ${(() => { const x = D.statements.filter(s => stmtSp(s) === "across"), n = pub.filter(c => spOfC(c).length > 1).length; return x.length || n ? `<div class="note">${n ? `${n} claims span species. ` : ""}${x.length ? `${x.length} statements compare species: <a href="${SYN ? "#summary/sum-across" : "#consensus?species=across"}">across species →</a>` : ""}</div>` : ""; })()}</section>`;
+}
 // --- this study's findings, rated like published claims
 function secFindings() {
   const fs = D.claims.filter(isF).sort((a, b) => ratingScore(a) - ratingScore(b));
@@ -466,7 +512,11 @@ const RSEG = [["Supported, high or moderate certainty", c => /^Supported/.test(c
 const rsegs = list => RSEG.map(([l, f, col]) => ({n: list.filter(f).length, color: css(col.slice(4, -1)), label: l}));
 function secLiterature() {
   const themes = [...new Set(D.claims.flatMap(c => split(c.themes)))];
-  const rows = themes.map(t => { const l = D.claims.filter(c => split(c.themes).includes(t)); return {label: t, href: "#claims?theme=" + enc(t), segs: rsegs(l), score: l.filter(RSEG[0][1]).length / l.length}; }).sort((a, b) => b.score - a.score);
+  const themeRows = (pool, q) => themes.map(t => { const l = pool.filter(c => split(c.themes).includes(t)); return l.length ? {label: t, href: "#claims?theme=" + enc(t) + q, segs: rsegs(l), score: l.filter(RSEG[0][1]).length / l.length} : null; }).filter(Boolean).sort((a, b) => b.score - a.score);
+  const rows = themeRows(D.claims, "");
+  if (SPLIT) return `<section class="card" id="sec-lit"><div class="sechead"><div><h2>How solid is the published literature?</h2><p>The ${D.stats.claims} claims grouped by theme and species, rated by verdict and certainty of the cross-dataset evidence (GRADE-style: starting level from independent cohorts, lowered for risk of bias, inconsistency, indirectness, imprecision and dependence). Click a theme to see its claims.</p></div></div>
+  <div class="legend">${rsegs(D.claims).map(g => `<span><i style="background:${g.color}"></i>${g.label}</span>`).join("")}</div>
+  ${SPECIES.map(sp => `<h3>${spPill(sp)}</h3>${stacked(themeRows(D.claims.filter(c => spOfC(c).length === 1 && spOfC(c)[0] === sp), "&species=" + sp), {width: 860, labelW: 240})}`).join("")}</section>`;
   return `<section class="card" id="sec-lit"><div class="sechead"><div><h2>How solid is the published literature?</h2><p>The ${D.stats.claims} claims grouped by theme, rated by verdict and certainty of the cross-dataset evidence (GRADE-style: starting level from independent cohorts, lowered for risk of bias, inconsistency, indirectness, imprecision and dependence). Click a theme to see its claims.</p></div></div>
   <div class="legend">${rsegs(D.claims).map(g => `<span><i style="background:${g.color}"></i>${g.label}</span>`).join("")}</div>
   ${stacked(rows, {width: 860, labelW: 240})}</section>`;
@@ -502,7 +552,7 @@ function landscape() {
 }
 function secData() {
   const known = D.datasets.filter(d => d.ancestry_basis && d.ancestry_basis !== "not_reported").length;
-  return `<section class="card" id="sec-data"><div class="sechead"><div><h2>The data behind it</h2><p>Each harmonised dataset, the regions it sampled (circle size: donors) and the ancestry of its donors. Ancestry is reported for only ${known} of ${D.datasets.length} datasets, so conclusions here mostly describe brain-bank cohorts of unknown or predominantly European ancestry.</p></div></div>${landscape()}</section>`;
+  return `<section class="card" id="sec-data"><div class="sechead"><div><h2>The data behind it</h2><p>Each harmonised dataset, the regions it sampled (circle size: donors) and the ancestry of its donors. ${F.data_note ? esc(F.data_note) : `Ancestry is reported for only ${known} of ${D.datasets.length} datasets, so conclusions here mostly describe brain-bank cohorts of unknown or predominantly European ancestry.`}</p></div></div>${landscape()}</section>`;
 }
 
 // --- cell types
@@ -595,8 +645,8 @@ pages.region = s => {
   <section class="card"><h2>Published claims about this region (${cl.length})</h2>${claimTable(cl, {limit: 120})}</section>`;
 };
 // --- consensus
-const VERDICT_COL = v => /established/.test(v) ? css("--good") : /contradict/.test(v) ? css("--crit") : /not|unresolved|weak/.test(v) ? css("--none") : css("--warn");
-const VGROUP = v => /established|^supported|when pooled|loss supported/i.test(v) ? 0 : /partly|loss yes/i.test(v) ? 1 : 2;
+const VERDICT_COL = v => (SPLIT || SYN) && /^supported/i.test(v) ? css("--good") : (SPLIT || SYN) && /not yet tested/i.test(v) ? css("--untested") : SYN && /^contested/i.test(v) ? css("--warn") : /established/.test(v) ? css("--good") : /contradict/.test(v) ? css("--crit") : /not|unresolved|weak/.test(v) ? css("--none") : css("--warn");
+const VGROUP = v => /established|^supported|when pooled|loss supported/i.test(v) ? 0 : /partly|loss yes/i.test(v) ? 1 : (SPLIT || SYN) && /^inconclusive|^contested/i.test(v) ? 3 : (SPLIT || SYN) && /^not yet tested/i.test(v) ? 4 : 2;
 const ESTABLISHED_BY = id => (D.background || []).filter(b => (b.establishes || []).includes(id));
 const VRANK = v => /established/i.test(v) ? 0 : /^supported$/i.test(v) ? 1 : /when pooled/i.test(v) ? 2 : 3;
 const BG_OF_STMT = id => (D.background || []).filter(b => (b.statements || []).includes(id));
@@ -615,17 +665,23 @@ function stmtCard(s) {
   const sc = D.relations.filter(r => r.b === s.statement_id), ns = sc.filter(r => r.r.startsWith("supports")).length, no = sc.filter(r => r.r.startsWith("opposes")).length;
   const bg = BG_OF_STMT(s.statement_id), est = ESTABLISHED_BY(s.statement_id);
   const vlabel = est.length ? `Established · single-cell: ${s.verdict}` : s.verdict, vcol = est.length ? css("--good") : VERDICT_COL(s.verdict);
-  return `<div class="ccard" style="border-top:4px solid ${vcol}" data-href="#statement/${s.statement_id}"><div class="verdict" style="color:${vcol}">${esc(vlabel)}</div><div class="n" style="margin:4px 0">${esc(s.statement)}</div>
+  return `<div class="ccard" style="border-top:4px solid ${vcol}" data-href="#statement/${s.statement_id}">${BAND ? bandPill(BAND.of(s)) : ""}<div class="verdict" style="color:${vcol}">${esc(vlabel)}</div><div class="n" style="margin:4px 0">${esc(s.statement)}</div>
     ${est.length ? `<div style="margin:4px 0"><span class="pill">Established by ${esc(est[0].evidence_type.split(" (")[0])}</span></div>` : bg.length ? `<div style="margin:4px 0"><span class="pill" style="background:var(--bg);color:var(--ink2)">Related reference knowledge</span></div>` : ""}<div class="sub">${ns} supporting · ${no} opposing claims</div><div class="sub" style="margin-top:6px">${esc((s.our_evidence || "").slice(0, 170))}${(s.our_evidence || "").length > 170 ? "…" : ""}</div></div>`;
 }
-pages.consensus = () => {
+pages.consensus = params => {
   const groups = [["What holds", "Statements the cross-dataset evidence supports: the current picture at single-cell resolution. Where an older kind of evidence (such as neuropathology) establishes the same thing, it is shown on the card."],
     ["What partly holds", "Statements with one part supported and another not."],
-    ["What does not hold", "Statements the re-analysis does not support or contradicts."]];
-  return `<h1>What the literature agrees on</h1><p class="lead">The ${D.stats.claims} published claims grouped by hand into ${D.statements.length} statements, each with the verdict of the cross-dataset re-analysis, ordered from best supported. Click one for its claims, their evidence and any reference knowledge.</p>
-  ${groups.map(([h, p], gi) => { const ss = D.statements.filter(s => VGROUP(s.verdict) === gi).sort((a, b) => VRANK(a.verdict) - VRANK(b.verdict));
+    ["What does not hold", "Statements the re-analysis does not support or contradicts."],
+    ["Not settled", "Statements whose claims replicate inconsistently, or in too few datasets to decide."],
+    ["Not yet tested", "Statements the harmonised data cannot test yet; untested is not false."]];
+  const body = (list, h2) => groups.map(([h, p], gi) => { const ss = list.filter(s => VGROUP(s.verdict) === gi).sort((a, b) => VRANK(a.verdict) - VRANK(b.verdict));
     ss.sort((a, b) => (ESTABLISHED_BY(a.statement_id).length ? 0 : VRANK(a.verdict)) - (ESTABLISHED_BY(b.statement_id).length ? 0 : VRANK(b.verdict)));
-    return ss.length ? `<section class="cgroup"><h2>${esc(h)} <span class="sub">(${ss.length})</span></h2><p class="sub">${esc(p)}</p><div class="three">${ss.map(stmtCard).join("")}</div></section>` : ""; }).join("")}`;
+    return ss.length ? `<section class="cgroup"><${h2}>${esc(h)} <span class="sub">(${ss.length})</span></${h2}><p class="sub">${esc(p)}</p><div class="three">${ss.map(stmtCard).join("")}</div></section>` : ""; }).join("");
+  const lead = `<h1>What the literature agrees on</h1><p class="lead">The ${D.stats.claims} published claims grouped by hand into ${D.statements.length} statements, each with the verdict of the cross-dataset re-analysis, ordered from best supported. Click one for its claims, their evidence and any reference knowledge.</p>`;
+  if (!BAND) return lead + body(D.statements, "h2");
+  const key = SYN ? "band" : "species", sp = params && (params[key] || "") || "", secs = BAND.list.filter(s => D.statements.some(x => BAND.of(x) === s));
+  return lead + `<div class="controls">${["", ...secs].map(s => `<a class="chip${s === sp ? " on" : ""}" href="#consensus${s ? "?" + key + "=" + enc(s) : ""}">${s ? esc(BAND.name(s)) : SYN ? "All" : "All species"}</a>`).join("")}</div>
+  ${secs.filter(s => !sp || s === sp).map(s => { const l = D.statements.filter(x => BAND.of(x) === s); return `<div class="spband"><h2>${bandPill(s)}${l.length} statements</h2></div>${body(l, "h3")}`; }).join("")}`;
 };
 pages.statement = id => {
   const s = ST[id]; if (!s) return `<div class="empty">Unknown statement.</div>`;
@@ -633,10 +689,43 @@ pages.statement = id => {
   const outs = list => { const n = {}; list.forEach(c => (EV_C[c.id] || []).filter(e => e.role === "replication" && e.o !== "not_testable").forEach(e => n[e.o] = (n[e.o] || 0) + 1)); return n; };
   const bar = (label, n) => stacked([{label, segs: ["reproduced", "direction_only", "not_reproduced", "contradicted"].map(k => ({n: n[k] || 0, color: OUT[k][1], label: OUT[k][0]}))}], {width: 760, labelW: 200});
   const est = ESTABLISHED_BY(id);
-  return `<div class="crumb"><a href="#consensus">Consensus</a> › ${esc(id)} · <a href="#graph/statement:${enc(id)}">in the graph</a></div><div class="verdict" style="color:${est.length ? css("--good") : VERDICT_COL(s.verdict)}">${esc(est.length ? `Established by ${est[0].evidence_type.split(" (")[0]} · single-cell evidence: ${s.verdict}` : s.verdict)}</div><h1>${esc(s.statement)}</h1>
-  ${bgBox(BG_OF_STMT(id))}
+  return `<div class="crumb"><a href="#consensus">Consensus</a> › ${esc(id)} · <a href="#graph/statement:${enc(id)}">in the graph</a></div>${BAND ? bandPill(BAND.of(s)) : ""}<div class="verdict" style="color:${est.length ? css("--good") : VERDICT_COL(s.verdict)}">${esc(est.length ? `Established by ${est[0].evidence_type.split(" (")[0]} · single-cell evidence: ${s.verdict}` : s.verdict)}</div><h1>${esc(s.statement)}</h1>
+  ${bgBox(BG_OF_STMT(id))}${synBox(id)}
   <section class="card"><h2>What the single-cell re-analysis found</h2><div class="ctx">${esc(s.our_evidence)}</div><h3>Tests of the supporting claims in other datasets</h3>${outLegend(["reproduced", "direction_only", "not_reproduced", "contradicted"])}${bar("supporting claims", outs(sup))}${opp.length ? bar("opposing claims", outs(opp)) : ""}</section>
   <section class="card"><h2>Supporting claims (${sup.length})</h2>${claimTable(sup)}</section>${opp.length ? `<section class="card"><h2>Opposing claims (${opp.length})</h2>${claimTable(opp)}</section>` : ""}`;
+};
+function synBox(id) {
+  const y = SYN_ST[id]; if (!y) return "";
+  return `<section class="card"><h2>How this statement is rated</h2><div class="ctx">${y.note ? esc(y.note) + "<br><br>" : ""}Rated from its ${y.members} member claims (${y.supporting} supporting, ${y.opposing} opposing) of ${y.papers} studies: ${esc(y.member_verdicts || "none tested")}.
+    ${y.verdict !== y.computed_verdict ? `<br>Curated verdict; the rule gives <b>${esc(y.computed_verdict)}</b>. ${esc(y.verdict_reason || "")}` : ""}${y.certainty ? `<br>Certainty: ${esc(y.certainty)}.` : ""}
+    ${y.tests ? `<br>${y.tests} informative tests in ${y.datasets} datasets (${esc(y.tests_by_stratum)}).` : "<br>No dataset could test its claims yet."}</div><div class="note">${esc(y.rule)}. <a href="#summary">Back to the summary</a></div></section>`;
+}
+pages.summary = () => {
+  if (!SYN) return pages.overview();
+  const sec = id => SYN.sections.find(x => x.section === id), ov = sec("overview"), s = D.stats;
+  const vc = {}; SYN.statements.forEach(x => vc[x.verdict] = (vc[x.verdict] || 0) + 1);
+  const VO = ["supported", "partly supported", "contested", "inconclusive", "contradicted", "not yet tested"];
+  const free = SYN.sections.filter(x => x.section !== "overview" && !SYN_LAB[x.section]);
+  const stratum = st => { const l = SYN.statements.filter(x => x.stratum === st.stratum), n = sec(st.stratum);
+    if (!l.length && !n) return "";
+    return `<section class="card stratum" id="sum-${esc(st.stratum)}"><h2>${bandPill(st.stratum)}${esc(n ? n.title : st.label)}</h2>
+    <div class="stats">${st.claims} claims of ${st.papers} studies · ${st.datasets ? st.datasets + " datasets · " : ""}${st.tested} claims tested, ${st.supported} supported · ${l.length} statements</div>
+    ${n ? `<div class="narr">${n.html}</div>` : ""}
+    ${l.length ? `<ul class="stlist">${l.map(x => `<li data-href="#statement/${enc(x.statement_id)}"><span class="badge"><i style="background:${VERDICT_COL(x.verdict)}"></i>${esc(x.verdict)}</span> ${esc(x.short || x.statement)} <span class="sub">· ${x.members} claims, ${x.tested} tested</span></li>`).join("")}</ul>` : ""}
+    <div class="note">${l.length ? `<a href="#consensus?band=${enc(st.stratum)}">Statement cards →</a>` : ""}</div></section>`; };
+  return `<div class="crumb">${esc(F.crumb || "")}</div><h1>${esc(F.headline || F.title || "Claim atlas")}</h1>
+  ${ov ? `<div class="narr lead">${ov.html}</div>` : F.lead ? `<p class="lead">${esc(F.lead)}</p>` : ""}
+  <div class="tiles">
+    <div class="tile"><b>${s.claims}</b><span>published claims from ${s.papers} studies</span></div>
+    <div class="tile"><b>${s.datasets}</b><span>datasets</span></div>
+    <div class="tile"><b>${s.tested}</b><span>claims re-tested in the data</span></div>
+    <div class="tile"><b>${SYN.statements.length}</b><span>statements the claims add up to</span></div>
+  </div>
+  <div class="legend">${[...VO, ...Object.keys(vc).filter(v => !VO.includes(v))].filter(v => vc[v]).map(v => `<span><i style="background:${VERDICT_COL(v)}"></i>${vc[v]} ${esc(v)}</span>`).join("")}</div>
+  <div class="controls">${SYN_STRATA.filter(st => SYN.statements.some(x => x.stratum === st.stratum) || sec(st.stratum)).map(st => `<a class="chip" href="#summary/sum-${enc(st.stratum)}">${esc(st.label)}</a>`).join("")}</div>
+  ${SYN_STRATA.map(stratum).join("")}
+  ${free.map(x => `<section class="card stratum" id="sum-${esc(x.section)}"><h2>${esc(x.title)}</h2><div class="narr">${x.html}</div></section>`).join("")}
+  <div class="note">Every statement is rated from the verdicts of its member claims by one rule (supported, partly supported, contested, inconclusive, contradicted, not yet tested), and every number on this page comes from the claim store. Cited IDs open the statement or claim. <a href="#overview">Full overview →</a> · <a href="#claims">All claims →</a></div>`;
 };
 pages.reference = id => {
   const b = (D.background || []).find(x => x.id === id); if (!b) return `<div class="empty">Unknown record.</div>`;
@@ -655,7 +744,7 @@ function secBackground() {
   <div class="three">${bs.map(b => `<div class="ccard" data-href="#reference/${enc(b.id)}"><span class="pill">${esc(b.evidence_type.split(" (")[0])}</span><div class="n" style="margin:6px 0">${esc(b.statement)}</div><div class="sub">${(b.references || []).map(r => esc(r.citation.split(".")[0].replace(/,.*$/, "") + " " + (r.citation.match(/(\d{4})\.?$/) || ["", ""])[1])).join(" · ")}</div></div>`).join("")}</div></section>`;
 }
 // --- claims explorer
-const cf = {q: "", theme: "", cell: "", region: "", tier: "", cert: "", origin: "", ds: ""};
+const cf = {q: "", theme: "", cell: "", region: "", tier: "", cert: "", origin: "", ds: "", species: ""};
 pages.claims = params => {
   if (params) Object.assign(cf, params);
   const themes = [...new Set(D.claims.flatMap(c => split(c.themes)))].sort();
@@ -669,22 +758,24 @@ pages.claims = params => {
     <select id="cfi">${opt(VORDER.filter(v => D.claims.some(c => (c.verdict || "Untested") === v)), cf.tier, "All verdicts")}</select>
     <select id="cfk">${opt(CORDER, cf.cert, "Any certainty")}</select>
     <select id="cfo"><option value="">Published claims and findings</option><option value="published" ${cf.origin === "published" ? "selected" : ""}>Published claims only</option><option value="finding" ${cf.origin === "finding" ? "selected" : ""}>This study's findings only</option></select>
-    <select id="cfd">${opt(DSORDER, cf.ds, "All source datasets")}</select></div>
+    <select id="cfd">${opt(DSORDER, cf.ds, "All source datasets")}</select>${SPLIT ? `<select id="cfs"><option value="">All species</option>${SPECIES.map(s => `<option value="${esc(s)}" ${s === cf.species ? "selected" : ""}>${esc(spName(s))} claims</option>`).join("")}</select>` : ""}</div>
     ${outLegend()}<div class="note">Outlined square: the claim's own source data.</div><div id="cmat"></div></section>`;
 };
 function drawMatrix() {
   const el = $("#cmat"); if (!el) return;
   const q = cf.q.toLowerCase();
   const list = claimsAbout(c => (!q || `${c.id} ${c.statement} ${c.cell_state} ${c.genes} ${c.subject}`.toLowerCase().includes(q)) && (!cf.theme || split(c.themes).includes(cf.theme)) &&
-    (!cf.cell || split(c.cell_types).includes(cf.cell)) && (!cf.region || split(c.region_groups).includes(cf.region)) && (!cf.tier || (c.verdict || "Untested") === cf.tier) && (!cf.cert || c.certainty === cf.cert) && (!cf.origin || (c.origin || "published") === cf.origin) && (!cf.ds || c.ds === cf.ds));
-  const head = `<div class="mhead" style="--nd:${DSORDER.length}"><div class="sub" style="padding:4px 8px">${list.length} claims</div><div class="sub" style="padding:4px 8px">rating</div>${DSORDER.map(d => `<div class="v" data-href="#dataset/${enc(d)}">${esc(d)}</div>`).join("")}<div class="sub" style="padding:4px 8px">statement</div></div>`;
+    (!cf.cell || split(c.cell_types).includes(cf.cell)) && (!cf.region || split(c.region_groups).includes(cf.region)) && (!cf.tier || (c.verdict || "Untested") === cf.tier) && (!cf.cert || c.certainty === cf.cert) && (!cf.origin || (c.origin || "published") === cf.origin) && (!cf.ds || c.ds === cf.ds) &&
+    (!cf.species || spOfC(c).includes(cf.species)));
+  const COLS = SPLIT && cf.species ? DSORDER.filter(d => spOfD(DS[d]) === cf.species) : DSORDER;
+  const head = `<div class="mhead" style="--nd:${COLS.length}"><div class="sub" style="padding:4px 8px">${list.length} claims</div><div class="sub" style="padding:4px 8px">rating</div>${COLS.map(d => `<div class="v" data-href="#dataset/${enc(d)}">${esc(d)}</div>`).join("")}<div class="sub" style="padding:4px 8px">statement</div></div>`;
   el.innerHTML = `<div class="matrix">${head}${list.map(c => { const ev = Object.fromEntries((EV_C[c.id] || []).map(e => [e.d, e]));
-    return `<div class="mrow" style="--nd:${DSORDER.length}" data-href="#claim/${enc(c.id)}"><div class="s sub">${esc(c.id)}</div><div class="s" style="font-size:11.5px">${ratingBadge(c)}</div>${DSORDER.map(d => { const e = ev[d];
+    return `<div class="mrow" style="--nd:${COLS.length}" data-href="#claim/${enc(c.id)}"><div class="s sub">${esc(c.id)}</div><div class="s" style="font-size:11.5px">${ratingBadge(c)}</div>${COLS.map(d => { const e = ev[d];
       return `<div class="mcell" style="background:${e ? (OUT[e.o] || OUT.not_testable)[1] : "transparent"};${e && e.role === "source" ? "outline:2px solid var(--ink);outline-offset:-1px" : ""}"${e ? attr(tip(d, [(OUT[e.o] || [e.o])[0] + (e.role === "source" ? " · source data" : ""), e.z != null ? `z ${f2(e.z)}` : null, e.nc != null ? `${e.nc} vs ${e.nr} units` : null])) : ""}></div>`; }).join("")}<div class="s">${originBadge(c)}${esc(c.statement)}</div></div>`; }).join("")}</div>`;
 }
 function bindClaims() {
   const b = (id, k) => { const e = $("#" + id); if (e) e.addEventListener("input", () => { cf[k] = e.value; drawMatrix(); }); };
-  b("cfq", "q"); b("cft", "theme"); b("cfc", "cell"); b("cfr", "region"); b("cfi", "tier"); b("cfk", "cert"); b("cfo", "origin"); b("cfd", "ds"); drawMatrix();
+  b("cfq", "q"); b("cft", "theme"); b("cfc", "cell"); b("cfr", "region"); b("cfi", "tier"); b("cfk", "cert"); b("cfo", "origin"); b("cfd", "ds"); b("cfs", "species"); drawMatrix();
 }
 pages.claim = id => {
   const c = C[id]; if (!c) return `<div class="empty">Unknown claim ${esc(id)}</div>`;
@@ -742,10 +833,11 @@ function ratingPanel(c) {
   ${c.scope_tested ? `<h3>Scope of validity</h3><div class="sub">Tested in: ${esc(c.scope_tested)}<br>In the claimed direction in: ${esc(c.scope_held || "none")}${c.caveats ? `<br>Caveat: ${esc(c.caveats)}` : ""}</div>` : ""}</section>`;
 }
 // --- datasets
-pages.datasets = () => `<h1>Datasets</h1><p class="lead">The ${D.datasets.length} harmonised single-nucleus datasets: what they sampled, who the donors are, and how the published claims fared in each.</p>
-  <section class="card">${landscape()}</section>
-  <div class="grid4">${D.datasets.map(d => { const ev = (EV_D[d.dataset] || []).filter(e => e.role === "replication" && e.o !== "not_testable"); const rep = ev.filter(e => e.o === "reproduced").length;
+const dsCards = list => `<div class="grid4">${list.map(d => { const ev = (EV_D[d.dataset] || []).filter(e => e.role === "replication" && e.o !== "not_testable"); const rep = ev.filter(e => e.o === "reproduced").length;
     return `<div class="ccard" data-href="#dataset/${enc(d.dataset)}"><div class="n">${esc(d.label || d.cohort)}</div><div class="sub">${esc(split(d.regions).join(", "))}</div><div class="sub">${d.n_donors} donors · ancestry ${esc(d.ancestry_basis === "not_reported" ? "not reported" : d.ancestry_basis)}</div><div class="sub">${ev.length} tests of other claims, ${pct(rep, ev.length)}% reproduced</div></div>`; }).join("")}</div>`;
+pages.datasets = () => `<h1>Datasets</h1><p class="lead">The ${D.datasets.length} harmonised ${esc(F.dataset_kind || "single-nucleus")} datasets: what they sampled, who the donors are, and how the published claims fared in each.</p>
+  <section class="card">${landscape()}</section>
+  ${SPLIT ? SPECIES.map(sp => { const l = D.datasets.filter(d => spOfD(d) === sp); return l.length ? `<div class="spband"><h2>${spPill(sp)}${l.length} datasets</h2></div>${dsCards(l)}` : ""; }).join("") : dsCards(D.datasets)}`;
 const dsState = {o: ""};
 pages.dataset = id => {
   const d = DS[id]; if (!d) return `<div class="empty">Unknown dataset.</div>`;
@@ -788,10 +880,10 @@ const DOCS = [], DOC = {};
 function addDoc(id, kind, title, text, href) { const d = {id, kind, title, text, href}; DOCS.push(d); DOC[id] = d; }
 (function buildDocs() {
   for (const c of D.claims) { const p = P[c.paper] || {};
-    addDoc("claim:" + c.id, "claim", c.statement, `Published claim (${p.first_author || c.paper} ${p.year ? Math.round(p.year) : ""}, ${c.centrality}). ${c.statement} Subject: ${c.subject}; ${c.predicate}; ${c.case_group ? c.case_group + " vs " + c.reference_group : c.comparison_raw}. Themes: ${c.themes || ""}. Reported: ${c.reported_stat || ""}. ${c.context_text} ${c.evidence_text}`, "#claim/" + enc(c.id)); }
+    addDoc("claim:" + c.id, "claim", c.statement, `Published claim (${p.first_author || c.paper} ${p.year ? Math.round(p.year) : ""}, ${c.centrality}). ${SPLIT ? `Species: ${spOfC(c).join(" and ")}. ` : ""}${c.statement} Subject: ${c.subject}; ${c.predicate}; ${c.case_group ? c.case_group + " vs " + c.reference_group : c.comparison_raw}. Themes: ${c.themes || ""}. Reported: ${c.reported_stat || ""}. ${c.context_text} ${c.evidence_text}`, "#claim/" + enc(c.id)); }
   for (const b of D.background || []) addDoc("bg:" + b.id, "reference", b.statement, `Reference knowledge from ${b.evidence_type}. ${b.statement} ` + (b.references || []).map(r => `${r.citation} ${r.finding}`).join(" ") + ` Bears on statements ${(b.statements || []).join(", ") || "none"}; regions ${(b.regions || []).join(", ") || "none"}. Measurement note: ${b.measurement_note || ""}`, "#reference/" + enc(b.id));
   for (const s of D.statements) { const rs = D.relations.filter(r => r.b === s.statement_id);
-    addDoc("stmt:" + s.statement_id, "consensus", s.statement, `Consensus statement (${rs.filter(r => r.r.startsWith("supports")).length} supporting, ${rs.filter(r => r.r.startsWith("opposes")).length} opposing published claims). Verdict of the cross-dataset re-analysis: ${s.verdict}. Evidence: ${s.our_evidence}`, "#statement/" + s.statement_id); }
+    addDoc("stmt:" + s.statement_id, "consensus", s.statement, `${SPLIT ? `${spName(stmtSp(s))} consensus statement` : "Consensus statement"} (${rs.filter(r => r.r.startsWith("supports")).length} supporting, ${rs.filter(r => r.r.startsWith("opposes")).length} opposing published claims). Verdict of the cross-dataset re-analysis: ${s.verdict}. Evidence: ${s.our_evidence}`, "#statement/" + s.statement_id); }
   const byPC = {}; for (const r of D.prog) (byPC[r.programme + "|" + r.cell_class] ??= []).push(r);
   for (const [k, rows] of Object.entries(byPC)) { const [pg, c] = k.split("|"); const o = t => rows.find(r => r.test === t);
     const parts = Object.keys(TESTS).map(t => o(t) && `${TESTS[t]}: ${f2(o(t).est)} (FDR ${fp(o(t).fdr)}, ${o(t).k} datasets)`).filter(Boolean);
@@ -1421,19 +1513,19 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#g3")?.
 let current = "";
 function rerender() { route(true); }
 function route(keepScroll) {
-  const raw = location.hash.slice(1) || "overview";
+  const raw = location.hash.slice(1) || (SYN ? "summary" : "overview");
   const [path, qs] = raw.split("?"); const parts = path.split("/").map(decodeURIComponent);
   const params = qs ? Object.fromEntries(new URLSearchParams(qs)) : null;
   const view = parts[0], nav = {reference: "overview", cell: "cells", programme: "programmes", region: "regions", statement: "consensus", claim: "claims", dataset: "datasets", gene: "genes", graph3d: "graph"}[view] || view;
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.v === nav));
   const fn = pages[view] || pages.overview;
   const y = window.scrollY;
-  $("#main").innerHTML = view === "overview" ? pages.overview() : fn(parts[1] ?? params, parts[2]);
+  $("#main").innerHTML = view === "overview" ? pages.overview() : view === "summary" ? pages.summary() : fn(parts[1] ?? params, parts[2]);
   if (view === "claims") bindClaims();
   if (view === "ask") startQlog();
   if (view === "graph3d") show3d(parts[1]); else hide3d();
   if (keepScroll === true) window.scrollTo(0, y);
-  else if (view === "overview" && parts[1]) document.getElementById(parts[1])?.scrollIntoView?.({behavior: "smooth"});
+  else if ((view === "overview" || view === "summary") && parts[1]) document.getElementById(parts[1])?.scrollIntoView?.({behavior: "smooth"});
   else window.scrollTo(0, 0);
   current = raw;
 }

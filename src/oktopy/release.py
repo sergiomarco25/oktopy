@@ -131,6 +131,47 @@ def redact(con, private_ids):
     return {"claims with a private source dataset cleared": n_src, "claim text fields redacted": n_txt}
 
 
+def resynthesise(con, private):
+    """[synthesis] (docs/synthesis.md): recompute statements, strata and the narrative from the public store, after the
+    re-rating, so that no number or verdict comes from private data. With private material the curated notes are
+    blanked (as consensus notes are), and a narrative whose checks fail on the public data is left out. Without pandas
+    the synthesis tables are dropped when there is private material."""
+    have = [r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'synthesis_%'")]
+    s = cfg.CONFIG.get("synthesis")
+    if not have or not s:
+        return {}
+    try:
+        import pandas as pd
+        from oktopy import synthesis
+    except ImportError:
+        if private:
+            for t in have:
+                con.execute(f"DROP TABLE '{t}'")
+            return {"synthesis tables (no pandas to recompute them)": len(have)}
+        return {}
+    q = lambda x: pd.read_sql(x, con)  # noqa: E731
+    res = synthesis.build(s, ROOT, q("SELECT * FROM claim"), q("SELECT claim_id, dataset, outcome FROM claim_dataset"),
+                          q("SELECT * FROM dataset"))
+    st = res["statements"]
+    if private:
+        st["note"], st["verdict_reason"] = "", ""
+    errors = int((res["problems"].level == "error").sum())
+    sections = res["sections"].iloc[0:0] if private and errors else res["sections"]
+    for t in have:
+        con.execute(f"DROP TABLE '{t}'")
+    for name, df in dict(synthesis_statement=st, synthesis_member=res["members"], synthesis_stratum=res["strata"],
+                         synthesis_section=sections, synthesis_claim_stratum=res["claim_stratum"],
+                         synthesis_dataset_stratum=res["dataset_stratum"]).items():
+        df.to_sql(name, con, index=False)
+    stmts, rel = synthesis.consensus_tables(dict(res, statements=st))
+    con.execute("DELETE FROM consensus_statement")
+    stmts.to_sql("consensus_statement", con, if_exists="append", index=False)
+    con.execute("DELETE FROM claim_relation WHERE basis = 'synthesis'")
+    rel.to_sql("claim_relation", con, if_exists="append", index=False)
+    con.commit()
+    return {"synthesis narrative (its checks fail on the public data)": errors} if private and errors else {}
+
+
 def private_mentions(db):
     """Every text cell of every table that still names a private dataset, paper or module (oktopy.audit
     patterns), as {table.column: count}."""
@@ -286,6 +327,7 @@ def main():
         public, rating_error = False, (rating_error + "\n" + str(e)[-1500:]).strip()
         print(f"WARNING: ratings not recomputed, release marked not public:\n{rating_error}", file=sys.stderr)
     removed.update(redact(con, cfg.PRIVATE_DATASETS | cfg.PRIVATE_PAPERS))
+    removed.update(resynthesise(con, bool(cfg.PRIVATE_DATASETS or cfg.PRIVATE_PAPERS)))
     built = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     con.execute("UPDATE build_info SET [commit] = ?, built = ?, n_claims = (SELECT count(*) FROM claim), "
                 "n_datasets = (SELECT count(*) FROM dataset)", (f"release v{a.version}", built))

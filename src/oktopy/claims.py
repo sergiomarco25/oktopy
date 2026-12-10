@@ -30,7 +30,7 @@ def as_list(v):
 def main():
     claims, problems = [], []
     for f in sorted(CL.glob("*.yaml")):
-        if f.stem in ("claims", "findings", "background", "questions"):  # not per-paper claim files
+        if f.stem in ("claims", "findings", "background", "questions", "synthesis"):  # not per-paper claim files
             continue
         pid = f.stem
         data = yaml.safe_load(f.read_text()) or []

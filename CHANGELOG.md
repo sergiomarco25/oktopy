@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.5.0 (2026-12-10)
+
+- Atlas split by species when `[tests] match_species = true`: claims take their species from
+  claims/claim_species.tsv (else the paper's), datasets from inventory/datasets.tsv; the overview shows each
+  species' claims and consensus statements side by side, the claims explorer filters by species (dataset columns of
+  that species), consensus statements and datasets are grouped by species, and the Ask records name the species.
+- Consensus statements with the verdicts "inconclusive" and "not yet tested" get their own groups.
+- `[atlas] dataset_kind` and `data_note` set the datasets wording (defaults unchanged).
+- Without `match_species` the store and the page are as in 0.4.0.
+- Synthesis layer (`oktopy.synthesis`, opt-in with a `[synthesis]` table; docs/synthesis.md): statements over
+  groups of claims in claims/synthesis.yaml (supporting and opposing members, optional stratum), rated from their
+  members' verdicts by one rule (synthesis rules 1.0: supported, partly supported, contested, inconclusive,
+  contradicted, not yet tested, with a certainty), divided by configurable strata (rules on claim and dataset
+  columns, e.g. organisms and regions), and a landing narrative (claims/narrative.md) whose numbers are placeholders
+  filled from the store and whose citations are checked against the statements' and claims' verdicts. `oktopy
+  synthesis` checks both (`--draft` prints a skeleton); `oktopy store` writes claims/store/synthesis_statements.tsv,
+  synthesis_check.tsv and the store tables synthesis_*, and the statements replace claims/consensus_statements.tsv.
+  The atlas then opens on a Summary page: overview, one section per stratum with its statements, then the claims.
+- `oktopy release` recomputes the synthesis from the public store after the re-rating; with private material the
+  curated notes are blanked and a narrative whose checks fail on the public data is left out.
+- `synthesis.yaml` is not read as a paper's claim file (`oktopy merge`, the project template's test and Snakefile).
+- Without `[synthesis]` the store and the page are as in 0.4.0 (the Summary item is hidden): the PD and AD projects'
+  store files, store tables and atlas data are identical (only the build time differs).
+
 ## 0.4.0 (2026-12-04)
 
 - Subpopulation claims (`oktopy.states`, opt-in with `[tests] states = true`; docs/states.md). `config/states.toml`

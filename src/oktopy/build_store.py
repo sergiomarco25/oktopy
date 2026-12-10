@@ -29,6 +29,7 @@ import yaml
 
 from oktopy import config as cfg
 from oktopy import contrasts as _contrasts
+from oktopy import synthesis
 from oktopy.contexts import CONTRAST_LABELS
 
 ROOT = cfg.REPO
@@ -130,7 +131,7 @@ def load_datasets(papers):
             dataset=ds, paper=ds, cohort=str(p.get("cohort", "") or ds), title=str(p.get("title", "")),
             year=p.get("year", ""), doi=str(p.get("doi", "")), accession=str(p.get("accession", "")),
             access=str(p.get("data_access", "")), modality=str(p.get("modality", "")),
-            organism=c.get("organism", "Homo sapiens"), organism_id="NCBITaxon:9606",
+            **_dataset_organism(ds, c),
             sample_type=c.get("sample_type", SAMPLE),
             regions=";".join(sorted(d.region.astype(str).unique())),
             n_donors=int(donors.donor.nunique()), n_units=len(d),
@@ -170,8 +171,29 @@ def _rng(s):
 
 
 # ---------------------------------------------------------------- claim structure
+def _dataset_organism(ds, cohort):
+    """organism and organism_id of a dataset: the cohort table's, else human; with [tests] match_species the
+    species column of inventory/datasets.tsv (oktopy.retest.dataset_species)."""
+    if cfg.CONFIG.get("tests", {}).get("match_species", False):
+        from oktopy.retest import dataset_species
+        sp = dataset_species(ds)
+        if sp in SPECIES_NAMES:
+            return dict(organism=SPECIES_NAMES[sp][0], organism_id=SPECIES_NAMES[sp][1])
+    return dict(organism=cohort.get("organism", "Homo sapiens"), organism_id="NCBITaxon:9606")
+
+
+SPECIES_NAMES = {"human": ("Homo sapiens", "NCBITaxon:9606"), "mouse": ("Mus musculus", "NCBITaxon:10090"),
+                 "rat": ("Rattus norvegicus", "NCBITaxon:10116"), "macaque": ("Macaca mulatta", "NCBITaxon:9544")}
+
+
 def structure(claims, ctx, regions_v, cells_v, assays_v, problems):
     rows = []
+    # [tests] match_species: each claim's species from claims/claim_species.tsv or its paper (oktopy.retest), not
+    # guessed from the claim text; a claim with no single species ("any") keeps the text rule
+    species_of = {}
+    if cfg.CONFIG.get("tests", {}).get("match_species", False):
+        from oktopy.retest import claim_species
+        species_of = {k: v for k, v in claim_species(list(claims.id), dict(zip(claims.id, claims.paper))).items() if v}
     for _, c in claims.iterrows():
         x = ctx.get(c.id, {})
         direction = c.direction or "NA"
@@ -180,6 +202,9 @@ def structure(claims, ctx, regions_v, cells_v, assays_v, problems):
         # organism: human unless the claim's own evidence names another species
         blob = " ".join(str(c[k]) for k in ("statement", "comparison", "method", "reported_stat", "requires"))
         orgs = ["human"] + [o for o, pat in NON_HUMAN.items() if re.search(pat, blob, re.I)]
+        own_species = c.id in species_of
+        if own_species:
+            orgs = [species_of[c.id]]
         # regions: as asserted; `multiple` resolved to the regions of the source data the claim was drawn from
         asserted = split(c.region)
         resolved = split(x.get("regions", "")) if (not asserted or "multiple" in asserted) else asserted
@@ -210,10 +235,11 @@ def structure(claims, ctx, regions_v, cells_v, assays_v, problems):
             claim_id=c.id, paper=c.paper, source_dataset=x.get("dataset", PAPER_TO_DATASET.get(c.paper, c.paper)),
             organisms=";".join(orgs), organism_ids=";".join(
                 {"human": "NCBITaxon:9606", "macaque": "NCBITaxon:9544", "mouse": "NCBITaxon:10090",
-                 "rat": "NCBITaxon:10116"}[o] for o in orgs),
-            organism_basis=f"default (human {SAMPLE})" if len(orgs) == 1 else "keyword in claim evidence",
+                 "rat": "NCBITaxon:10116"}.get(o, "") for o in orgs),
+            organism_basis=("claim species ([tests] match_species)" if own_species else
+                            f"default (human {SAMPLE})" if len(orgs) == 1 else "keyword in claim evidence"),
             organism_note="",
-            sample_type=SAMPLE if orgs == ["human"] else f"{SAMPLE} + non-human data",
+            sample_type=SAMPLE if orgs == ["human"] or own_species else f"{SAMPLE} + non-human data",
             region_asserted=";".join(asserted),
             regions=";".join(resolved), region_ids=";".join(regions_v.ontology_id.get(r, "") for r in resolved),
             region_groups=";".join(sorted({regions_v.region_group.get(r, "") for r in resolved} - {""})),
@@ -224,7 +250,7 @@ def structure(claims, ctx, regions_v, cells_v, assays_v, problems):
             claim_type=c.claim_type, centrality=c.centrality, unit_of_analysis=c.unit_of_analysis,
             test_template=c.test_template, testable_with=c.testable_with, context_status=x.get("status", ""),
             needs_review="; ".join(filter(None, [
-                "non-human evidence" if len(orgs) > 1 else "",
+                "non-human evidence" if len(orgs) > 1 and not own_species else "",
                 "region was 'multiple'" if "multiple" in asserted else "",
                 "no contrast" if ckind in ("unassigned", "not_available") else ""]))))
     s = pd.DataFrame(rows)
@@ -311,9 +337,11 @@ def load_questions():
 
 
 # ---------------------------------------------------------------- relations
-def relations(struct, claims):
+def relations(struct, claims, curated=True):
+    """Curated statement relations (claims/consensus_statements.tsv; not read when [synthesis] is on, which makes
+    its own) and computed agreements and conflicts between composition claims."""
     rel = []
-    cs = _read_tsv(ROOT / "claims" / "consensus_statements.tsv", ["id", "statement", "short", "our_evidence", "verdict",
+    cs = _read_tsv(ROOT / "claims" / ("consensus_statements.tsv" if curated else "-"), ["id", "statement", "short", "our_evidence", "verdict",
                                                                     "supporting_claims", "opposing_claims"]).fillna("")
     stmts = cs[["id", "statement", "short", "our_evidence", "verdict"]].rename(columns={"id": "statement_id"})
     for _, r in cs.iterrows():
@@ -349,7 +377,8 @@ def _i(v):
 def context_text(s, ds, summ, ev, units):
     d = ds.get(s.source_dataset, {})
     org = ("Human" if s.organisms == "human"
-           else f"Human (+ {s.organisms.replace('human;', '').replace(';', ', ')} data)")
+           else f"Human (+ {s.organisms.replace('human;', '').replace(';', ', ')} data)" if s.organisms.startswith("human;")
+           else s.organisms.replace(";", " and ").capitalize())
     regs = s.regions.split(";") if s.regions else []
     region = (f"multiple regions (re-tested in: {', '.join(regs)})" if "multiple" in s.region_asserted
               else ", ".join(regs) or "region not specified")
@@ -428,7 +457,8 @@ def main():
         tests[c] = pd.to_numeric(tests[c], errors="coerce") if c in tests else np.nan
     if len(ftests):
         tests = pd.concat([tests, ftests], ignore_index=True)
-    rel, stmts = relations(struct, claims)
+    syn = synthesis.settings(cfg.CONFIG)
+    rel, stmts = relations(struct, claims, curated=syn is None)
     ev_cols = ["claim_id", "rank", "tier", "kind", "themes", "own_data_outcome", "k", "n_reproduced",
                "n_direction_only", "n_not_reproduced", "n_contradicted", "share_reproducing", "z", "p", "I2",
                "same_region_k", "same_region_rep", "other_region_k", "other_region_rep", "robustness"]
@@ -480,6 +510,17 @@ def main():
     for c in rcols:  # not rated yet: the columns exist, empty
         if c not in full:
             full[c] = None
+    syn_tables = {}
+    if syn is not None:  # [synthesis]: statements over groups of claims, strata, landing narrative (docs/synthesis.md)
+        res = synthesis.build(syn, ROOT, full, tests[["claim_id", "dataset", "outcome"]], datasets)
+        s_stmts, s_rel = synthesis.consensus_tables(res)
+        stmts, rel = s_stmts, pd.concat([s_rel, rel], ignore_index=True)
+        res["statements"].to_csv(OUT_GIT / "synthesis_statements.tsv", sep="\t", index=False)
+        res["problems"].to_csv(OUT_GIT / "synthesis_check.tsv", sep="\t", index=False)
+        problems += [(r.item, "synthesis", f"{r.level}: {r.problem}") for r in res["problems"].itertuples()]
+        syn_tables = dict(synthesis_statement=res["statements"], synthesis_member=res["members"],
+                          synthesis_stratum=res["strata"], synthesis_section=res["sections"],
+                          synthesis_claim_stratum=res["claim_stratum"], synthesis_dataset_stratum=res["dataset_stratum"])
 
     # ---- write git outputs
     struct.drop(columns=["context_text", "evidence_text"]).to_csv(OUT_GIT / "claim_structure.tsv", sep="\t",
@@ -503,7 +544,7 @@ def main():
     tables = dict(claim=full, dataset=datasets, donor_group=donor_groups, source=sources,
                   claim_dataset=tests, claim_summary=ev_sum, claim_relation=rel, consensus_statement=stmts,
                   signature=sig_meta, claim_signature=sig_claim, signature_gene=sig_gene,
-                  source_discrepancy=disc, question=load_questions(), background=load_background())
+                  source_discrepancy=disc, question=load_questions(), background=load_background(), **syn_tables)
     for k in ("regions", "cell_types", "diseases", "assays", "organisms"):
         tables[f"vocab_{k}"] = _read_tsv(VOCAB / f"{k}.tsv", VOCAB_COLS)
     tables["vocab_contrasts"] = pd.DataFrame([dict(code=k, kind=v[0], case_group=v[1], reference_group=v[2])
