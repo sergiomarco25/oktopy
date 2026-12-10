@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1 (2026-12-10)
+
+- Fix: the atlas page was empty in 0.5.0. The synthesis code declared a top-level `SYN`, which the Ask search
+  already declares (its synonym table); a repeated `const` is a syntax error, so the browser ran none of the page
+  script. Every page built with 0.5.0 is affected, with or without `[synthesis]`; rebuild it with 0.5.1. The
+  synthesis constant is now `SYNTH`, and a test fails on any name declared twice at the top level of the page script.
+
 ## 0.5.0 (2026-12-10)
 
 - Atlas split by species when `[tests] match_species = true`: claims take their species from

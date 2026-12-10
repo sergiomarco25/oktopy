@@ -141,3 +141,100 @@ def test_list_items_abbreviations_headings(tmp_path):
 def test_sentences():
     assert sy.sentences("A rises, e.g. B. Then C [[x]]. Smith et al. Found it.") == ["A rises, e.g. B.", "Then C [[x]].",
                                                                                    "Smith et al. Found it."]
+
+
+def test_atlas_script_has_no_repeated_top_level_names():
+    """A name declared twice at the top level of the page script is a SyntaxError: the browser runs none of the
+    script and the page stays empty (0.5.0 declared SYN twice). Checks const/let/var/function/class declarations."""
+    import collections
+    import re
+    from pathlib import Path
+    import oktopy
+    t = (Path(oktopy.__file__).parent / "atlas_template.html").read_text()
+    js = t[t.index("<script>") + 8:t.rindex("</script>")]
+    names, depth, i, n = collections.Counter(), 0, 0, len(js)
+    decl = re.compile(r"(?:const|let|var)\s+([A-Za-z_$][\w$]*)|(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)|class\s+([A-Za-z_$][\w$]*)")
+    while i < n:  # walk the script, skipping strings, templates, comments and regex literals, tracking brace depth
+        c = js[i]
+        if c in "\"'":
+            j = i + 1
+            while js[j] != c:
+                j += 2 if js[j] == "\\" else 1
+            i = j + 1
+            continue
+        if c == "`":  # template literal, with nested ${ ... } (brace-balanced, may hold further templates)
+            stack, j = [0], i + 1
+            while stack:
+                d = js[j]
+                if d == "\\":
+                    j += 2
+                    continue
+                if stack[-1] == 0:
+                    if d == "`":
+                        stack.pop()
+                    elif js.startswith("${", j):
+                        stack.append(1)
+                        j += 1
+                else:
+                    if d == "{":
+                        stack[-1] += 1
+                    elif d == "}":
+                        stack[-1] -= 1
+                        if stack[-1] == 0:
+                            stack.pop()
+                    elif d == "`":
+                        stack.append(0)
+                    elif d in "\"'":
+                        k = j + 1
+                        while js[k] != d:
+                            k += 2 if js[k] == "\\" else 1
+                        j = k
+                j += 1
+            i = j
+            continue
+        if js.startswith("//", i):
+            i = js.index("\n", i)
+            continue
+        if js.startswith("/*", i):
+            i = js.index("*/", i) + 2
+            continue
+        if c == "/":  # a regex literal when the previous token cannot end an expression
+            prev = js[:i].rstrip()[-1:]
+            if prev and prev in "(,=:[!&|?{};+-*%<>~^" or js[:i].rstrip().endswith(("return", "typeof")):
+                j, cls = i + 1, False
+                while cls or js[j] != "/":
+                    if js[j] == "\\":
+                        j += 1
+                    elif js[j] == "[":
+                        cls = True
+                    elif js[j] == "]":
+                        cls = False
+                    j += 1
+                i = j + 1
+                continue
+        if c in "{(":
+            depth += 1
+        elif c in "})":
+            depth -= 1
+        elif depth == 0 and (i == 0 or not (js[i - 1].isalnum() or js[i - 1] in "_$.")):
+            m = decl.match(js, i)
+            if m:
+                names[m.group(1) or m.group(2) or m.group(3)] += 1
+                if m.group(1):  # a comma list at depth 0: const A = ..., B = ...
+                    k, d2 = m.end(), 0
+                    while k < n and not (d2 == 0 and js[k] in ";\n"):
+                        if js[k] in "([{":
+                            d2 += 1
+                        elif js[k] in ")]}":
+                            d2 -= 1
+                        elif d2 == 0 and js[k] == ",":
+                            mm = re.match(r",\s*([A-Za-z_$][\w$]*)\s*=", js[k:])
+                            if mm:
+                                names[mm.group(1)] += 1
+                        k += 1
+                i = m.end()
+                continue
+        i += 1
+    assert depth == 0
+    assert len(names) > 100
+    assert [k for k, v in names.items() if v > 1] == []
