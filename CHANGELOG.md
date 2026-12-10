@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0 (unreleased)
+## 0.6.0 (2026-12-10)
 
 - Tests in the other species (`[tests] cross_species`, with `match_species`): `oktopy tests species DATASET` tests
   each claim in the other species' datasets on a counterpart contrast from the config (`within` keeps `within`);
