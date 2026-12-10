@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.0 (unreleased)
+
+- Tests in the other species (`[tests] cross_species`, with `match_species`): `oktopy tests species DATASET` tests
+  each claim in the other species' datasets on a counterpart contrast from the config (`within` keeps `within`);
+  results in results/tests/species/ and the store table `claim_dataset_species`. Context only: never in the rating.
+- Group comparisons (`oktopy.groups`, opt-in with `[groups]`; docs/groups.md): for each claim and dataset attribute
+  (species, tissue, assay, anything in inventory/datasets.tsv) the result in each group (combined z, call, pooled
+  effect) and a test of the difference between groups (Cochran's Q), with a pattern such as "holds in human only".
+  Store tables `claim_group` and `claim_group_diff`; recomputed by `oktopy release`. Context only.
+- Atlas: a claim's tests can be grouped by a dataset attribute, each group with its result; the other species'
+  tests are shown as context.
+- Without `[tests] cross_species` and `[groups]` the store is as in 0.5.1; the page adds only the "Group by" menu.
+- A test parses the page script with node where node is installed (the CI runners).
+
 ## 0.5.1 (2026-12-10)
 
 - Fix: the atlas page was empty in 0.5.0. The synthesis code declared a top-level `SYN`, which the Ask search

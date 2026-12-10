@@ -182,7 +182,7 @@ def data(db, public=False):
         papers=recs(s["papers"]), gene_claims=s["gene_claims"], info={k: str(v) for k, v in s["info"].items()},
         stats=stats(claims, s["datasets"]), cell_order=cells + ["ALL"], field=field(), contrast_labels=contrast_labels(db),
         public=bool(public), links={"question_form": question_form()} if public else {},
-        kg=knowledge_graph(db, public), **species_split(), **synthesis_data(db))
+        kg=knowledge_graph(db, public), **species_split(), **synthesis_data(db), **groups_data(db))
 
 
 def species_split():
@@ -207,6 +207,34 @@ def synthesis_data(db):
             out[k] = dict(zip(t.iloc[:, 0], t.iloc[:, 1]))
     con.close()
     return {"synthesis": out}
+
+
+def groups_data(db):
+    """Group comparisons ([groups], oktopy.groups) and the other species' tests ([tests] cross_species): context shown
+    on each claim page. A store without them adds only the dataset attributes the "group by" menu sorts on."""
+    con = sqlite3.connect(db)
+    have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    in_store = {r[0] for r in con.execute("SELECT dataset FROM dataset")}  # a public store: its datasets only
+    out = {}
+    if "claim_dataset_species" in have:
+        t = pd.read_sql("""SELECT claim_id c, dataset d, role, variant v, region_match rm, outcome o, effect, z, p,
+                         n_case nc, n_ref nr, regions_tested reg, classes_tested cls, note, contrast con,
+                         claim_contrast cc FROM claim_dataset_species""", con)
+        for k in ("effect", "z", "p"):
+            t[k] = pd.to_numeric(t[k], errors="coerce")
+        out["species_tests"] = recs(t)
+    if "claim_group" in have:
+        out["group"] = recs(pd.read_sql("SELECT * FROM claim_group", con))
+        out["diff"] = recs(pd.read_sql("SELECT * FROM claim_group_diff", con))
+    con.close()
+    from oktopy import groups
+    s = groups.settings(cfg.CONFIG)
+    if s is not None:
+        f = cfg.REPO / "inventory" / "datasets.tsv"
+        out["by"] = list(s[0])
+        attrs = groups.attributes(pd.read_csv(f, sep="\t", dtype=str), *s) if f.exists() else {}
+        out["attrs"] = {d: a for d, a in attrs.items() if d in in_store}
+    return {"groups": out} if out else {}
 
 
 def render(d, template=TEMPLATE):

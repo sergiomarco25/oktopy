@@ -119,6 +119,7 @@ a.cite,span.cite{display:inline-block;font-size:11.5px;padding:0 6px;border-radi
 #tip b{font-weight:600}
 .note{font-size:12.5px;color:var(--muted);margin-top:6px}
 .empty{color:var(--muted);padding:18px 0}
+.grph td{background:var(--accent-soft);border-top:2px solid var(--line, #ddd)}
 .pill{display:inline-block;padding:2px 8px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:600}
 .pill.sp-mouse{background:#f7ebdc;color:#8a4f10}.pill.sp-across{background:var(--mid);color:var(--ink2)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pill.sp-mouse{background:#3a2b1a;color:#f1b878}}
@@ -167,6 +168,15 @@ const P = Object.fromEntries(D.papers.map(p => [p.id, p]));
 const ST = Object.fromEntries(D.statements.map(s => [s.statement_id, s]));
 const EV_C = {}, EV_D = {};
 for (const e of D.evidence) { (EV_C[e.c] ??= []).push(e); (EV_D[e.d] ??= []).push(e); }
+// group comparisons ([groups], oktopy.groups) and the other species' tests ([tests] cross_species): context on the
+// claim page only; never counted in ratings, summaries or the dataset pages
+const GRPD = D.groups || {};
+const SPT_C = {};
+for (const e of (GRPD.species_tests || [])) (SPT_C[e.c] ??= []).push(e);
+const GRP_OF = {}, GDIFF_OF = {};
+for (const g of (GRPD.group || [])) ((GRP_OF[g.claim_id] ??= {})[g.grouping] ??= {})[g.grp] = g;
+for (const g of (GRPD.diff || [])) (GDIFF_OF[g.claim_id] ??= {})[g.grouping] = g;
+const testState = {by: ""};
 const DSORDER = D.datasets.map(d => d.dataset);
 const PROG = D.programmes;
 const pname = p => PROG[p]?.name || p;
@@ -744,7 +754,14 @@ function secBackground() {
   <div class="three">${bs.map(b => `<div class="ccard" data-href="#reference/${enc(b.id)}"><span class="pill">${esc(b.evidence_type.split(" (")[0])}</span><div class="n" style="margin:6px 0">${esc(b.statement)}</div><div class="sub">${(b.references || []).map(r => esc(r.citation.split(".")[0].replace(/,.*$/, "") + " " + (r.citation.match(/(\d{4})\.?$/) || ["", ""])[1])).join(" · ")}</div></div>`).join("")}</div></section>`;
 }
 // --- claims explorer
-const cf = {q: "", theme: "", cell: "", region: "", tier: "", cert: "", origin: "", ds: "", species: ""};
+const cf = {q: "", theme: "", cell: "", region: "", tier: "", cert: "", origin: "", ds: "", species: "", gp: ""};
+// [groups]: filter claims by how their groups compare ("grouping|pattern", or "grouping|differ": p between < 0.05)
+const GP_OPTS = (() => { const n = {};
+  for (const g of (GRPD.diff || [])) { if (g.pattern !== "one group tested") n[`${g.grouping}|${g.pattern}`] = (n[`${g.grouping}|${g.pattern}`] || 0) + 1;
+    if (g.p_between != null && g.p_between < 0.05) n[`${g.grouping}|differ`] = (n[`${g.grouping}|differ`] || 0) + 1; }
+  return Object.entries(n).sort((a, b) => a[0].localeCompare(b[0])); })();
+const gpMatch = c => { if (!cf.gp) return true; const [k, pat] = cf.gp.split("|"), d = GDIFF_OF[c.id]?.[k];
+  return !!d && (pat === "differ" ? d.p_between != null && d.p_between < 0.05 : d.pattern === pat); };
 pages.claims = params => {
   if (params) Object.assign(cf, params);
   const themes = [...new Set(D.claims.flatMap(c => split(c.themes)))].sort();
@@ -758,7 +775,7 @@ pages.claims = params => {
     <select id="cfi">${opt(VORDER.filter(v => D.claims.some(c => (c.verdict || "Untested") === v)), cf.tier, "All verdicts")}</select>
     <select id="cfk">${opt(CORDER, cf.cert, "Any certainty")}</select>
     <select id="cfo"><option value="">Published claims and findings</option><option value="published" ${cf.origin === "published" ? "selected" : ""}>Published claims only</option><option value="finding" ${cf.origin === "finding" ? "selected" : ""}>This study's findings only</option></select>
-    <select id="cfd">${opt(DSORDER, cf.ds, "All source datasets")}</select>${SPLIT ? `<select id="cfs"><option value="">All species</option>${SPECIES.map(s => `<option value="${esc(s)}" ${s === cf.species ? "selected" : ""}>${esc(spName(s))} claims</option>`).join("")}</select>` : ""}</div>
+    <select id="cfd">${opt(DSORDER, cf.ds, "All source datasets")}</select>${SPLIT ? `<select id="cfs"><option value="">All species</option>${SPECIES.map(s => `<option value="${esc(s)}" ${s === cf.species ? "selected" : ""}>${esc(spName(s))} claims</option>`).join("")}</select>` : ""}${GP_OPTS.length ? `<select id="cfg"><option value="">Any group pattern</option>${GP_OPTS.map(([v, n]) => { const [k, pat] = v.split("|"); return `<option value="${esc(v)}" ${v === cf.gp ? "selected" : ""}>${esc(k)}: ${esc(pat === "differ" ? "groups differ (p < 0.05)" : pat)} (${n})</option>`; }).join("")}</select>` : ""}</div>
     ${outLegend()}<div class="note">Outlined square: the claim's own source data.</div><div id="cmat"></div></section>`;
 };
 function drawMatrix() {
@@ -766,7 +783,7 @@ function drawMatrix() {
   const q = cf.q.toLowerCase();
   const list = claimsAbout(c => (!q || `${c.id} ${c.statement} ${c.cell_state} ${c.genes} ${c.subject}`.toLowerCase().includes(q)) && (!cf.theme || split(c.themes).includes(cf.theme)) &&
     (!cf.cell || split(c.cell_types).includes(cf.cell)) && (!cf.region || split(c.region_groups).includes(cf.region)) && (!cf.tier || (c.verdict || "Untested") === cf.tier) && (!cf.cert || c.certainty === cf.cert) && (!cf.origin || (c.origin || "published") === cf.origin) && (!cf.ds || c.ds === cf.ds) &&
-    (!cf.species || spOfC(c).includes(cf.species)));
+    (!cf.species || spOfC(c).includes(cf.species)) && gpMatch(c));
   const COLS = SPLIT && cf.species ? DSORDER.filter(d => spOfD(DS[d]) === cf.species) : DSORDER;
   const head = `<div class="mhead" style="--nd:${COLS.length}"><div class="sub" style="padding:4px 8px">${list.length} claims</div><div class="sub" style="padding:4px 8px">rating</div>${COLS.map(d => `<div class="v" data-href="#dataset/${enc(d)}">${esc(d)}</div>`).join("")}<div class="sub" style="padding:4px 8px">statement</div></div>`;
   el.innerHTML = `<div class="matrix">${head}${list.map(c => { const ev = Object.fromEntries((EV_C[c.id] || []).map(e => [e.d, e]));
@@ -775,16 +792,16 @@ function drawMatrix() {
 }
 function bindClaims() {
   const b = (id, k) => { const e = $("#" + id); if (e) e.addEventListener("input", () => { cf[k] = e.value; drawMatrix(); }); };
-  b("cfq", "q"); b("cft", "theme"); b("cfc", "cell"); b("cfr", "region"); b("cfi", "tier"); b("cfk", "cert"); b("cfo", "origin"); b("cfd", "ds"); b("cfs", "species"); drawMatrix();
+  b("cfq", "q"); b("cft", "theme"); b("cfc", "cell"); b("cfr", "region"); b("cfi", "tier"); b("cfk", "cert"); b("cfo", "origin"); b("cfd", "ds"); b("cfs", "species"); b("cfg", "gp"); drawMatrix();
 }
 pages.claim = id => {
   const c = C[id]; if (!c) return `<div class="empty">Unknown claim ${esc(id)}</div>`;
   const p = P[c.paper] || {}, d = DS[c.ds] || {};
   const ev = (EV_C[id] || []).slice().sort((a, b) => (a.role === "source" ? -1 : 1) - (b.role === "source" ? -1 : 1) || OUTK.indexOf(a.o) - OUTK.indexOf(b.o));
   const zo = e => Math.abs(e.z) * (["reproduced", "direction_only"].includes(e.o) ? 1 : -1);
-  const tested = ev.filter(e => e.o !== "not_testable" && e.z != null).map(e => ({...e, z: zo(e)}));
+  const tested = [...ev, ...(SPT_C[id] || [])].filter(e => e.o !== "not_testable" && e.z != null).map(e => ({...e, z: zo(e)}));
   const zmax = niceMax(Math.max(2, ...tested.map(e => Math.min(Math.abs(e.z), 12))));
-  const dot = tested.map(e => ({label: `${DS[e.d]?.label || e.d}${e.role === "source" ? " (source)" : ""}`, est: Math.max(-zmax, Math.min(zmax, e.z)), sig: true, color: (OUT[e.o] || OUT.not_testable)[1], href: "#dataset/" + enc(e.d),
+  const dot = tested.map(e => ({label: `${DS[e.d]?.label || e.d}${e.role === "source" ? " (source)" : e.role === "other_species" ? " (other species)" : ""}`, est: Math.max(-zmax, Math.min(zmax, e.z)), sig: true, color: (OUT[e.o] || OUT.not_testable)[1], href: "#dataset/" + enc(e.d),
     tip: tip(e.d, [(OUT[e.o] || [e.o])[0], `z ${f2(e.z)} · effect ${f2(e.effect)} · p ${fp(e.p)}`, e.nc != null ? `${e.nc} vs ${e.nr} units` : null, e.rm ? `region: ${e.rm}` : null, esc([e.reg, e.cls].filter(Boolean).join(" · "))])}));
   const rels = D.relations.filter(r => r.a === id || (r.basis === "computed" && r.b === id));
   const withIds = (labels, ids) => split(labels).map((l, i) => `${esc(l)}<span class="oid">${esc(split(ids)[i] || "")}</span>`).join(", ");
@@ -811,9 +828,40 @@ pages.claim = id => {
   </dl>${c.needs_review ? `<div class="note">Needs review: ${esc(c.needs_review)}</div>` : ""}</div></div></section>
   <section class="card"><h2>Contextualised statement</h2><div class="ctx">${esc(c.statement)} ${esc(c.context_text)} ${esc(c.evidence_text)}</div></section>
   ${rels.length ? `<section class="card"><h2>Related</h2>${rels.map(r => r.basis === "curated" ? `<div>${r.r.startsWith("supports") ? "Supports" : "Opposes"} <a href="#statement/${r.b}">${esc(ST[r.b]?.statement || r.b)}</a></div>` : `<div><span class="chip">${esc(r.r.replace("_", " "))}</span> <a href="#claim/${enc(r.a === id ? r.b : r.a)}">${esc(C[r.a === id ? r.b : r.a]?.statement || "")}</a></div>`).join("")}</section>` : ""}
-  <section class="card"><h2>All tests</h2><table><thead><tr><th>Dataset</th><th>Role</th><th>Region</th><th>Outcome</th><th>z</th><th>p</th><th>n case/ref</th><th>Tested in</th></tr></thead><tbody>
-  ${ev.map(e => `<tr data-href="#dataset/${enc(e.d)}"><td>${esc(e.d)}${e.v && e.v !== "both" ? ` <span class="sub">(${esc(e.v)})</span>` : ""}</td><td>${esc(e.role)}</td><td>${esc(e.rm || "")}</td><td>${badge(e.o)}</td><td class="num">${f2(e.z)}</td><td class="num">${fp(e.p)}</td><td class="num">${e.nc ?? ""}${e.nr != null ? "/" + e.nr : ""}</td><td class="sub">${esc([e.reg, e.cls].filter(Boolean).join(" · ") || e.note || "")}</td></tr>`).join("")}</tbody></table></section>`;
+  ${testsSection(id, ev)}`;
 };
+// --- all tests of a claim, grouped by a dataset attribute (species, region, assay ...), with each group's result
+const GRP_OPTS = () => {  // grouping name -> (test -> group label)
+  const attr = k => e => (GRPD.attrs?.[e.d] || {})[k] || "not reported";
+  const reg = e => e.reg || "not reported";
+  if (GRPD.by) return Object.fromEntries(Object.entries(GRPD.by).map(([k, col]) => [k, col === "region" ? reg : attr(k)]));
+  return {organism: e => DS[e.d]?.organism || "not reported", region: reg, assay: e => DS[e.d]?.modality || "not reported",
+    year: e => DS[e.d]?.year ? String(Math.round(DS[e.d].year)) : "not reported"};
+};
+function grpSummary(g) {
+  if (!g) return "";
+  const call = {holds: "holds", opposite: "against the claim", "not shown": "not shown", "effect found": "an effect found (claim: none)"}[g.call] || g.call;
+  return `${g.k} dataset${g.k === 1 ? "" : "s"} · <b>${esc(call)}</b> · combined z ${f2(g.z)}, p ${fp(g.p)}${g.est != null ? ` · pooled effect ${f2(g.est)} ± ${f2(g.se)}` : ""}${g.own ? ` <span class="pill">claim's species</span>` : ""}`;
+}
+function testsSection(id, ev) {
+  const all = [...ev, ...(SPT_C[id] || [])], opts = GRP_OPTS(), by = opts[testState.by] ? testState.by : "";
+  const row = e => `<tr data-href="#dataset/${enc(e.d)}"><td>${esc(e.d)}${e.v && e.v !== "both" ? ` <span class="sub">(${esc(e.v)})</span>` : ""}</td><td>${e.role === "other_species" ? `other species <span class="pill" title="tested on ${esc(e.con || "")} for the claim's ${esc(e.cc || "")}; context only, not in the rating">context</span>` : esc(e.role)}</td><td>${esc(e.rm || "")}</td><td>${badge(e.o)}</td><td class="num">${f2(e.z)}</td><td class="num">${fp(e.p)}</td><td class="num">${e.nc ?? ""}${e.nr != null ? "/" + e.nr : ""}</td><td class="sub">${esc([e.reg, e.cls].filter(Boolean).join(" · ") || e.note || "")}</td></tr>`;
+  let body;
+  if (!by) body = all.map(row).join("");
+  else {
+    const groups = {};
+    for (const e of all) (groups[opts[by](e)] ??= []).push(e);
+    const sum = GRP_OF[id]?.[by] || {};
+    const order = Object.keys(groups).sort((a, b) => (sum[b]?.own || 0) - (sum[a]?.own || 0) || (b === "not reported" ? -1 : 0) - (a === "not reported" ? -1 : 0) || a.localeCompare(b));
+    body = order.map(k => { const l = groups[k], t = l.filter(e => e.o !== "not_testable").length;
+      return `<tr class="grph"><td colspan="8"><b>${esc(k)}</b> <span class="sub">· ${sum[k] ? grpSummary(sum[k]) : `${t} of ${l.length} tested`}</span></td></tr>${l.map(row).join("")}`; }).join("");
+  }
+  const diffs = Object.entries(GDIFF_OF[id] || {});
+  const dtext = diffs.length ? `<div class="sub" style="margin:4px 0 8px">${diffs.map(([k, d]) => `<div><b>${esc(k)}</b>: ${esc(d.pattern)}${d.p_between != null ? ` · difference between groups p ${fp(d.p_between)}${d.larger_in ? `, larger in ${esc(d.larger_in)}` : ""}` : ""}${d.few ? " · a group has fewer than 2 datasets: no difference found is not evidence of none" : ""}</div>`).join("")}</div>` : "";
+  return `<section class="card"><div class="sechead"><h2>All tests</h2><div class="controls">Group by <select onchange="testState.by=this.value;rerender()"><option value="">none</option>${Object.keys(opts).map(k => `<option value="${esc(k)}" ${k === by ? "selected" : ""}>${esc(k)}</option>`).join("")}</select></div></div>
+  ${dtext}${(SPT_C[id] || []).length ? `<p class="sub">Tests in the other species are context: they use the counterpart comparison and do not count in the rating.</p>` : ""}
+  <table><thead><tr><th>Dataset</th><th>Role</th><th>Region</th><th>Outcome</th><th>z</th><th>p</th><th>n case/ref</th><th>Tested in</th></tr></thead><tbody>${body}</tbody></table></section>`;
+}
 // --- rating panel (oktopy.rating)
 const DOMAINS = [["rob", "Risk of bias", "sorted nuclei, cell-level statistics, confounding"], ["inconsistency", "Inconsistency", "do datasets agree?"],
   ["indirectness", "Indirectness", "tested where and how the claim says?"], ["imprecision", "Imprecision", "enough donors, narrow interval?"],

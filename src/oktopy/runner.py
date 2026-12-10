@@ -5,7 +5,7 @@ Usage: oktopy run [--datasets A,B] [--from STEP] [--to STEP] [--list] [--dry-run
 
 Steps: schema, merge, contexts, signatures, harmonise, states (only with [tests] states = true), pseudobulk,
 de-cache, contexts-data (contexts again, now that the datasets' regions are known), tests (internal and cross in
-every dataset), meta, store, rating, store-rated (the store again, with the ratings), atlas. Per-dataset steps run for every dataset before the next step starts.
+every dataset; species too with [tests] cross_species), meta, store, rating, store-rated (the store again, with the ratings), atlas. Per-dataset steps run for every dataset before the next step starts.
 A failing step stops the run with its exit code; --from STEP resumes there.
 """
 import argparse
@@ -30,7 +30,9 @@ def commands(step, datasets):
     if step == "contexts-data":
         return [["contexts"]]
     if step == "tests":
-        return [["tests", mode, ds] for ds in datasets for mode in ("internal", "cross")]
+        t = cfg.CONFIG.get("tests", {})
+        modes = ("internal", "cross") + (("species",) if t.get("match_species") and t.get("cross_species") else ())
+        return [["tests", mode, ds] for ds in datasets for mode in modes]
     if step == "store-rated":
         return [["store"]]
     return [[step]]

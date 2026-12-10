@@ -24,6 +24,12 @@ for a continuous association and its label), and [tests] in config/project.toml:
                  claims/sex_claims.tsv says (none: such claims are not testable)
   match_species  true: a claim is tested only in datasets of its species (claims/claim_species.tsv, else the paper's
                  species in inventory/papers.tsv; datasets: species in inventory/datasets.tsv); default false
+  cross_species  {contrasts = {CLAIM_CONTRAST = OTHER_SPECIES_CONTRAST, ...}}: with match_species, `tests species`
+                 tests each claim in the datasets of the other species, on the counterpart contrast (claims with
+                 the contrast "within" keep it; claims whose contrast is not in the table are not testable). Gene
+                 symbols match case-insensitively (SPP1 -> Spp1: one-to-one orthologues with the same symbol).
+                 These tests are context only: they go to results/tests/species/, the store's
+                 claim_dataset_species table and the group comparisons (oktopy.groups), never to the rating
   states         true: claims about subpopulations are tested on state labels (oktopy.states, config/states.toml,
                  claims/state_claims.tsv); default false
 Two curated tables switch on tests for single claims (absent: no such tests):
@@ -34,6 +40,7 @@ Two curated tables switch on tests for single claims (absent: no such tests):
 Command line (analysis environment):
   oktopy tests internal DATASET   claims whose source dataset is DATASET
   oktopy tests cross DATASET      all other papers' claims, in DATASET
+  oktopy tests species DATASET    the other species' claims, in DATASET ([tests] cross_species)
   add "gwas" to run only genetic_enrichment claims (written to <mode>_gwas/; "nogwas": all others)
 Writes results/tests/<mode>/<dataset>.tsv.
 """
@@ -811,6 +818,7 @@ def _test_claim(ctx, dataset, sigs, claim=None):
 # column of inventory/datasets.tsv (keyed by its `dataset` column, else `cohort`). A claim x dataset pair of different
 # species is not testable, with the note "other species (<claim> claim, <dataset> data)".
 MATCH_SPECIES = bool(TESTS.get("match_species", False))
+CROSS_SPECIES = TESTS.get("cross_species", {}) or {}
 _SPECIES_ALIASES = {"homo sapiens": "human", "h. sapiens": "human", "hs": "human", "mus musculus": "mouse",
                     "m. musculus": "mouse", "mm": "mouse", "murine": "mouse"}
 
@@ -907,7 +915,7 @@ def run(mode, ds, part="all", out_dir=None):
         ctx[~ctx.test_template.eq("genetic_enrichment")] if part == "nogwas" else ctx
     claims_all = pd.DataFrame(yaml.safe_load((ROOT / "claims" / "claims.yaml").read_text())).set_index("id")
     todo = ctx[ctx.dataset.eq(ds)] if mode == "internal" else ctx[~ctx.dataset.eq(ds)]
-    if mode == "cross":  # retarget regions to this dataset; skip claims that are not testable anywhere
+    if mode in ("cross", "species"):  # retarget regions to this dataset; skip claims that are not testable anywhere
         have = set(pd.read_csv(H / f"{ds}_donors.tsv", sep="\t").region.astype(str))
         # a claim whose own dataset is not harmonised here ("no dataset") is still tested in every other dataset
         todo = todo[todo.status.isin(["ok", "no dataset"])].assign(status="ok")
@@ -916,6 +924,9 @@ def run(mode, ds, part="all", out_dir=None):
         todo["regions"], todo["region_match"] = reg.str[0].str.join(";"), reg.str[1]
     other_species = species_notes(list(todo.claim_id), claims_all.paper.to_dict() if "paper" in claims_all else {},
                                   ds)
+    if mode == "species":  # only the other species' claims, each on its counterpart contrast
+        todo = todo[todo.claim_id.isin(other_species)]
+        return _run_species(todo, ds, sig, claims_all, other_species, out_dir)
     rows = []
     for c in todo.itertuples():
         if c.status != "ok":
@@ -938,11 +949,48 @@ def run(mode, ds, part="all", out_dir=None):
     return df
 
 
+def counterpart(contrast):
+    """The other species' contrast for a claim's contrast ([tests] cross_species contrasts), or None."""
+    if contrast == "within":
+        return "within"
+    return (CROSS_SPECIES.get("contrasts", {}) or {}).get(contrast)
+
+
+def _run_species(todo, ds, sig, claims_all, notes, out_dir=None):
+    """`tests species DS`: claims of the other species in DS, on the counterpart contrast. Context only."""
+    rows = []
+    for c in todo.itertuples():
+        base = {"claim_id": c.claim_id, "dataset": ds, "claim_contrast": c.contrast, "region_match": c.region_match,
+                "species_note": notes[c.claim_id]}
+        con = counterpart(c.contrast)
+        if c.status != "ok" or not con:
+            rows.append({**base, "contrast": con or "", "outcome": "not_testable",
+                         "note": c.status if c.status != "ok" else
+                         f"no counterpart of contrast '{c.contrast}' in this species ([tests] cross_species)"})
+            continue
+        for r in test_claim(c._replace(contrast=con), ds, sig[sig.claim_id.eq(c.claim_id)], claims_all.loc[c.claim_id]):
+            rows.append({**base, "contrast": con, **r})
+    out = (RES / "tests" if out_dir is None else type(RES)(out_dir)) / "species"
+    out.mkdir(parents=True, exist_ok=True)
+    df = pd.DataFrame(rows, columns=None if rows else ["claim_id", "dataset", "outcome"])
+    df.to_csv(out / f"{ds}.tsv", sep="\t", index=False)
+    print(ds, "species", len(df), "rows")
+    if len(df):
+        print(df.outcome.value_counts().to_string())
+    return df
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if len(argv) == 2 and argv[0] == "species":
+        if not (MATCH_SPECIES and CROSS_SPECIES):
+            print("tests species: needs [tests] match_species = true and [tests] cross_species in config/project.toml")
+            return 2
+        run("species", argv[1])
+        return 0
     if len(argv) not in (2, 3) or argv[0] not in ("internal", "cross") or (len(argv) == 3 and
                                                                             argv[2] not in ("gwas", "nogwas", "all")):
-        print("usage: tests internal|cross DATASET [gwas|nogwas]")
+        print("usage: tests internal|cross DATASET [gwas|nogwas];  tests species DATASET")
         return 2
     run(argv[0], argv[1], argv[2] if len(argv) == 3 else "all")
     return 0
