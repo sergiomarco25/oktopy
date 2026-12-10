@@ -207,14 +207,14 @@ const spPill = s => `<span class="pill sp-${esc(s)}" style="font-size:11px">${es
 const spBadge = c => SPLIT ? (spOfC(c).length > 1 ? spPill("across") : spOfC(c).map(spPill).join("")) : "";
 // synthesis ([synthesis], docs/synthesis.md): statements rated from their member claims, grouped by stratum, and a
 // checked narrative; the page then opens on the summary
-const SYN = D.synthesis || null;
-const SYN_ST = SYN ? Object.fromEntries(SYN.statements.map(s => [s.statement_id, s])) : {};
-const SYN_STRATA = SYN ? [...SYN.strata].sort((a, b) => a.order - b.order) : [];
+const SYNTH = D.synthesis || null;
+const SYN_ST = SYNTH ? Object.fromEntries(SYNTH.statements.map(s => [s.statement_id, s])) : {};
+const SYN_STRATA = SYNTH ? [...SYNTH.strata].sort((a, b) => a.order - b.order) : [];
 const SYN_LAB = Object.fromEntries(SYN_STRATA.map(s => [s.stratum, s.label]));
 // statements grouped into bands: by stratum with synthesis, else by species with the species split
-const BAND = SYN ? {list: SYN_STRATA.map(s => s.stratum), of: s => { const t = (SYN_ST[s.statement_id] || {}).stratum; return SYN_LAB[t] ? t : "across"; }, name: id => SYN_LAB[id] || id}
+const BAND = SYNTH ? {list: SYN_STRATA.map(s => s.stratum), of: s => { const t = (SYN_ST[s.statement_id] || {}).stratum; return SYN_LAB[t] ? t : "across"; }, name: id => SYN_LAB[id] || id}
   : SPLIT ? {list: [...SPECIES, "across"], of: s => stmtSp(s), name: spName} : null;
-const bandPill = id => `<span class="pill ${SYN ? (id === "across" ? "sp-across" : /mouse|animal|model/i.test(BAND.name(id)) ? "sp-mouse" : "") : "sp-" + esc(id)}" style="font-size:11px">${esc(BAND.name(id))}</span> `;
+const bandPill = id => `<span class="pill ${SYNTH ? (id === "across" ? "sp-across" : /mouse|animal|model/i.test(BAND.name(id)) ? "sp-mouse" : "") : "sp-" + esc(id)}" style="font-size:11px">${esc(BAND.name(id))}</span> `;
 
 // ------------------------------------------------------------------ chart primitives (SVG strings)
 function niceMax(v) { const m = Math.max(v, 1e-6), p = Math.pow(10, Math.floor(Math.log10(m))), f = m / p; return ([1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(x => f <= x + 1e-9)) * p; }
@@ -402,8 +402,8 @@ function secSpecies() {
     return `<div><h3>${spPill(sp)}${cl.length} claims · ${ds.length} datasets · ${ds.reduce((a, d) => a + (+d.n_donors || 0), 0).toLocaleString()} ${sp === "human" ? "donors" : "animals or donors"}</h3>
     ${stacked([{label: "claims", href: "#claims?species=" + sp, segs: rsegs(cl)}], {width: 560, labelW: 70})}
     ${st.length ? `<div class="sub" style="margin:10px 0 2px">${st.length} consensus statements</div><ul class="stlist">${st.map(s => `<li data-href="#statement/${enc(s.statement_id)}"><span class="badge"><i style="background:${VERDICT_COL(s.verdict)}"></i>${esc(s.verdict)}</span> ${esc(s.short || s.statement)}</li>`).join("")}</ul>` : ""}
-    <div class="note"><a href="#claims?species=${enc(sp)}">All ${spName(sp).toLowerCase()} claims →</a>${st.length ? ` · <a href="${SYN ? "#summary" : "#consensus?species=" + enc(sp)}">${spName(sp)} statements →</a>` : ""}</div></div>`; }).join("")}</div>
-  ${(() => { const x = D.statements.filter(s => stmtSp(s) === "across"), n = pub.filter(c => spOfC(c).length > 1).length; return x.length || n ? `<div class="note">${n ? `${n} claims span species. ` : ""}${x.length ? `${x.length} statements compare species: <a href="${SYN ? "#summary/sum-across" : "#consensus?species=across"}">across species →</a>` : ""}</div>` : ""; })()}</section>`;
+    <div class="note"><a href="#claims?species=${enc(sp)}">All ${spName(sp).toLowerCase()} claims →</a>${st.length ? ` · <a href="${SYNTH ? "#summary" : "#consensus?species=" + enc(sp)}">${spName(sp)} statements →</a>` : ""}</div></div>`; }).join("")}</div>
+  ${(() => { const x = D.statements.filter(s => stmtSp(s) === "across"), n = pub.filter(c => spOfC(c).length > 1).length; return x.length || n ? `<div class="note">${n ? `${n} claims span species. ` : ""}${x.length ? `${x.length} statements compare species: <a href="${SYNTH ? "#summary/sum-across" : "#consensus?species=across"}">across species →</a>` : ""}</div>` : ""; })()}</section>`;
 }
 // --- this study's findings, rated like published claims
 function secFindings() {
@@ -645,8 +645,8 @@ pages.region = s => {
   <section class="card"><h2>Published claims about this region (${cl.length})</h2>${claimTable(cl, {limit: 120})}</section>`;
 };
 // --- consensus
-const VERDICT_COL = v => (SPLIT || SYN) && /^supported/i.test(v) ? css("--good") : (SPLIT || SYN) && /not yet tested/i.test(v) ? css("--untested") : SYN && /^contested/i.test(v) ? css("--warn") : /established/.test(v) ? css("--good") : /contradict/.test(v) ? css("--crit") : /not|unresolved|weak/.test(v) ? css("--none") : css("--warn");
-const VGROUP = v => /established|^supported|when pooled|loss supported/i.test(v) ? 0 : /partly|loss yes/i.test(v) ? 1 : (SPLIT || SYN) && /^inconclusive|^contested/i.test(v) ? 3 : (SPLIT || SYN) && /^not yet tested/i.test(v) ? 4 : 2;
+const VERDICT_COL = v => (SPLIT || SYNTH) && /^supported/i.test(v) ? css("--good") : (SPLIT || SYNTH) && /not yet tested/i.test(v) ? css("--untested") : SYNTH && /^contested/i.test(v) ? css("--warn") : /established/.test(v) ? css("--good") : /contradict/.test(v) ? css("--crit") : /not|unresolved|weak/.test(v) ? css("--none") : css("--warn");
+const VGROUP = v => /established|^supported|when pooled|loss supported/i.test(v) ? 0 : /partly|loss yes/i.test(v) ? 1 : (SPLIT || SYNTH) && /^inconclusive|^contested/i.test(v) ? 3 : (SPLIT || SYNTH) && /^not yet tested/i.test(v) ? 4 : 2;
 const ESTABLISHED_BY = id => (D.background || []).filter(b => (b.establishes || []).includes(id));
 const VRANK = v => /established/i.test(v) ? 0 : /^supported$/i.test(v) ? 1 : /when pooled/i.test(v) ? 2 : 3;
 const BG_OF_STMT = id => (D.background || []).filter(b => (b.statements || []).includes(id));
@@ -679,8 +679,8 @@ pages.consensus = params => {
     return ss.length ? `<section class="cgroup"><${h2}>${esc(h)} <span class="sub">(${ss.length})</span></${h2}><p class="sub">${esc(p)}</p><div class="three">${ss.map(stmtCard).join("")}</div></section>` : ""; }).join("");
   const lead = `<h1>What the literature agrees on</h1><p class="lead">The ${D.stats.claims} published claims grouped by hand into ${D.statements.length} statements, each with the verdict of the cross-dataset re-analysis, ordered from best supported. Click one for its claims, their evidence and any reference knowledge.</p>`;
   if (!BAND) return lead + body(D.statements, "h2");
-  const key = SYN ? "band" : "species", sp = params && (params[key] || "") || "", secs = BAND.list.filter(s => D.statements.some(x => BAND.of(x) === s));
-  return lead + `<div class="controls">${["", ...secs].map(s => `<a class="chip${s === sp ? " on" : ""}" href="#consensus${s ? "?" + key + "=" + enc(s) : ""}">${s ? esc(BAND.name(s)) : SYN ? "All" : "All species"}</a>`).join("")}</div>
+  const key = SYNTH ? "band" : "species", sp = params && (params[key] || "") || "", secs = BAND.list.filter(s => D.statements.some(x => BAND.of(x) === s));
+  return lead + `<div class="controls">${["", ...secs].map(s => `<a class="chip${s === sp ? " on" : ""}" href="#consensus${s ? "?" + key + "=" + enc(s) : ""}">${s ? esc(BAND.name(s)) : SYNTH ? "All" : "All species"}</a>`).join("")}</div>
   ${secs.filter(s => !sp || s === sp).map(s => { const l = D.statements.filter(x => BAND.of(x) === s); return `<div class="spband"><h2>${bandPill(s)}${l.length} statements</h2></div>${body(l, "h3")}`; }).join("")}`;
 };
 pages.statement = id => {
@@ -701,12 +701,12 @@ function synBox(id) {
     ${y.tests ? `<br>${y.tests} informative tests in ${y.datasets} datasets (${esc(y.tests_by_stratum)}).` : "<br>No dataset could test its claims yet."}</div><div class="note">${esc(y.rule)}. <a href="#summary">Back to the summary</a></div></section>`;
 }
 pages.summary = () => {
-  if (!SYN) return pages.overview();
-  const sec = id => SYN.sections.find(x => x.section === id), ov = sec("overview"), s = D.stats;
-  const vc = {}; SYN.statements.forEach(x => vc[x.verdict] = (vc[x.verdict] || 0) + 1);
+  if (!SYNTH) return pages.overview();
+  const sec = id => SYNTH.sections.find(x => x.section === id), ov = sec("overview"), s = D.stats;
+  const vc = {}; SYNTH.statements.forEach(x => vc[x.verdict] = (vc[x.verdict] || 0) + 1);
   const VO = ["supported", "partly supported", "contested", "inconclusive", "contradicted", "not yet tested"];
-  const free = SYN.sections.filter(x => x.section !== "overview" && !SYN_LAB[x.section]);
-  const stratum = st => { const l = SYN.statements.filter(x => x.stratum === st.stratum), n = sec(st.stratum);
+  const free = SYNTH.sections.filter(x => x.section !== "overview" && !SYN_LAB[x.section]);
+  const stratum = st => { const l = SYNTH.statements.filter(x => x.stratum === st.stratum), n = sec(st.stratum);
     if (!l.length && !n) return "";
     return `<section class="card stratum" id="sum-${esc(st.stratum)}"><h2>${bandPill(st.stratum)}${esc(n ? n.title : st.label)}</h2>
     <div class="stats">${st.claims} claims of ${st.papers} studies · ${st.datasets ? st.datasets + " datasets · " : ""}${st.tested} claims tested, ${st.supported} supported · ${l.length} statements</div>
@@ -719,10 +719,10 @@ pages.summary = () => {
     <div class="tile"><b>${s.claims}</b><span>published claims from ${s.papers} studies</span></div>
     <div class="tile"><b>${s.datasets}</b><span>datasets</span></div>
     <div class="tile"><b>${s.tested}</b><span>claims re-tested in the data</span></div>
-    <div class="tile"><b>${SYN.statements.length}</b><span>statements the claims add up to</span></div>
+    <div class="tile"><b>${SYNTH.statements.length}</b><span>statements the claims add up to</span></div>
   </div>
   <div class="legend">${[...VO, ...Object.keys(vc).filter(v => !VO.includes(v))].filter(v => vc[v]).map(v => `<span><i style="background:${VERDICT_COL(v)}"></i>${vc[v]} ${esc(v)}</span>`).join("")}</div>
-  <div class="controls">${SYN_STRATA.filter(st => SYN.statements.some(x => x.stratum === st.stratum) || sec(st.stratum)).map(st => `<a class="chip" href="#summary/sum-${enc(st.stratum)}">${esc(st.label)}</a>`).join("")}</div>
+  <div class="controls">${SYN_STRATA.filter(st => SYNTH.statements.some(x => x.stratum === st.stratum) || sec(st.stratum)).map(st => `<a class="chip" href="#summary/sum-${enc(st.stratum)}">${esc(st.label)}</a>`).join("")}</div>
   ${SYN_STRATA.map(stratum).join("")}
   ${free.map(x => `<section class="card stratum" id="sum-${esc(x.section)}"><h2>${esc(x.title)}</h2><div class="narr">${x.html}</div></section>`).join("")}
   <div class="note">Every statement is rated from the verdicts of its member claims by one rule (supported, partly supported, contested, inconclusive, contradicted, not yet tested), and every number on this page comes from the claim store. Cited IDs open the statement or claim. <a href="#overview">Full overview →</a> · <a href="#claims">All claims →</a></div>`;
@@ -1513,7 +1513,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#g3")?.
 let current = "";
 function rerender() { route(true); }
 function route(keepScroll) {
-  const raw = location.hash.slice(1) || (SYN ? "summary" : "overview");
+  const raw = location.hash.slice(1) || (SYNTH ? "summary" : "overview");
   const [path, qs] = raw.split("?"); const parts = path.split("/").map(decodeURIComponent);
   const params = qs ? Object.fromEntries(new URLSearchParams(qs)) : null;
   const view = parts[0], nav = {reference: "overview", cell: "cells", programme: "programmes", region: "regions", statement: "consensus", claim: "claims", dataset: "datasets", gene: "genes", graph3d: "graph"}[view] || view;
