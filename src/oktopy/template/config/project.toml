@@ -62,6 +62,17 @@ min_score_genes = 2
 # Claims about subpopulations (states under the broad classes): tested on state labels (config/states.toml, author
 # labels or labels transferred from other datasets; claims/state_claims.tsv). Default false.
 # states = true
+# With match_species: test each claim also in the other species' datasets, on a counterpart comparison. Context only:
+# never in the rating (results/tests/species/, store table claim_dataset_species; docs/groups.md).
+# [tests.cross_species]
+# contrasts = { case_vs_control = "model_vs_control", model_vs_control = "case_vs_control" }
+
+# Each claim's result per group of datasets and whether the groups differ (oktopy.groups, docs/groups.md); off when
+# absent. name = column of inventory/datasets.tsv; "region" = the regions each test used.
+# [groups]
+# by = { species = "species", tissue = "region", assay = "modality" }
+# [groups.labels.assay]
+# "Xenium|CosMx" = "imaging panel"
 
 [atlas]
 # The atlas page (oktopy atlas -> reports/atlas.html); every key is optional (oktopy.atlas):

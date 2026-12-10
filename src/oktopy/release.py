@@ -172,6 +172,29 @@ def resynthesise(con, private):
     return {"synthesis narrative (its checks fail on the public data)": errors} if private and errors else {}
 
 
+def regroup(con):
+    """[groups] (oktopy.groups): recompute the group comparisons from the public store, after private datasets are
+    removed, so that no pooled number comes from private data. Without pandas the tables are dropped."""
+    have = [r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table' AND name IN "
+                                      "('claim_group', 'claim_group_diff')")]
+    if not have:
+        return {}
+    for t in have:
+        con.execute(f"DROP TABLE '{t}'")
+    try:
+        from oktopy import groups
+        from oktopy.claim_meta import RAW_SIGN_TEMPLATES
+        res = groups.from_store(con, ROOT, cfg.CONFIG, RAW_SIGN_TEMPLATES)
+    except ImportError:
+        con.commit()
+        return {"group comparison tables (no pandas to recompute them)": len(have)}
+    if res is not None:
+        res[0].to_sql("claim_group", con, index=False)
+        res[1].to_sql("claim_group_diff", con, index=False)
+    con.commit()
+    return {}
+
+
 def private_mentions(db):
     """Every text cell of every table that still names a private dataset, paper or module (oktopy.audit
     patterns), as {table.column: count}."""
@@ -328,6 +351,7 @@ def main():
         print(f"WARNING: ratings not recomputed, release marked not public:\n{rating_error}", file=sys.stderr)
     removed.update(redact(con, cfg.PRIVATE_DATASETS | cfg.PRIVATE_PAPERS))
     removed.update(resynthesise(con, bool(cfg.PRIVATE_DATASETS or cfg.PRIVATE_PAPERS)))
+    removed.update(regroup(con))
     built = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     con.execute("UPDATE build_info SET [commit] = ?, built = ?, n_claims = (SELECT count(*) FROM claim), "
                 "n_datasets = (SELECT count(*) FROM dataset)", (f"release v{a.version}", built))

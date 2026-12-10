@@ -64,6 +64,7 @@ file system all nodes can read; keep the project folder (config, claims, code) i
 | `unit_columns` | cell metadata the composition test reads (default: the harmonised schema's donor columns) |
 | `sex` | `{column = "sex", contrast = "<code>"}`: claims with the contrast `sex` are tested within each sex (`claims/sex_claims.tsv`) |
 | `match_species` | `true`: a claim is tested only in datasets of its species (`claims/claim_species.tsv` claim_id/species, else the paper's `species` in `inventory/papers.tsv`; datasets: `species` in `inventory/datasets.tsv`); other pairs are not testable. Default false |
+| `cross_species` | with `match_species`: `{contrasts = {CLAIM_CONTRAST = OTHER_SPECIES_CONTRAST}}`; `oktopy tests species DATASET` tests each claim in the other species' datasets on the counterpart contrast (`within` keeps `within`). Context only, never in the rating (docs/groups.md) |
 | `states` | `true`: claims about subpopulations are tested on state labels (`config/states.toml`, `claims/state_claims.tsv`; [states.md](states.md)). Default false |
 
 ### `[rating]`
@@ -135,3 +136,12 @@ Curated gene signatures: `claims/signatures/<paper>.tsv` (`claims/SIGNATURES.md`
 | `<PREFIX>_STORE_DB` | the store the server opens |
 | `<PREFIX>_MCP_READONLY=1`, `<PREFIX>_MCP_ALLOW_WRITE=1` | stdio server without `add_question`; HTTP server with it |
 | `<PREFIX>_HTTP_HOST`, `PORT`, `<PREFIX>_PUBLIC_URL`, `<PREFIX>_MCP_TOKEN`, `<PREFIX>_ALLOWED_ORIGINS`, `<PREFIX>_RATE_PER_MIN`, `<PREFIX>_SQL_SECONDS` | the HTTP server (`oktopy.mcp_http`) |
+
+## `[groups]`
+Each claim's result per group of datasets and a test of whether the groups differ (`oktopy.groups`, docs/groups.md);
+off when absent. Context only: the rating does not read it.
+
+| Key | Meaning |
+|---|---|
+| `by` | `{name = column}`: a grouping per dataset attribute, from the column of `inventory/datasets.tsv`; `"region"` groups by the regions each test used |
+| `labels.<name>` | `{regex = label}`: map the column's values to group labels, first match wins (case-insensitive) |

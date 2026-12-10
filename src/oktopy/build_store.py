@@ -29,7 +29,7 @@ import yaml
 
 from oktopy import config as cfg
 from oktopy import contrasts as _contrasts
-from oktopy import synthesis
+from oktopy import groups, synthesis
 from oktopy.contexts import CONTRAST_LABELS
 
 ROOT = cfg.REPO
@@ -291,6 +291,22 @@ def load_tests():
     return t
 
 
+def load_species_tests():
+    """[tests] cross_species: the other species' tests (results/tests/species/), context only: they go to their own
+    table, claim_dataset_species, which the rating never reads."""
+    fs = sorted((RES / "tests" / "species").glob("*.tsv"))
+    keep = ["claim_id", "dataset", "role", "variant", "contrast", "claim_contrast", "species_note", "region_match",
+            "template_used", "outcome", "effect", "z", "p", "n_case", "n_ref", "regions_tested", "classes_tested",
+            "set_test", "note", "d_native", "se_native"]
+    t = pd.concat([pd.read_csv(f, sep="\t", low_memory=False) for f in fs], ignore_index=True) if fs else \
+        pd.DataFrame(columns=keep)
+    t["role"] = "other_species"
+    for k in keep:
+        if k not in t:
+            t[k] = np.nan
+    return t[keep]
+
+
 # ---------------------------------------------------------------- findings and questions (oktopy.store)
 def load_findings(problems):
     """claims/findings.yaml -> claim rows, context rows and test rows (evidence resolved from results tables)."""
@@ -510,6 +526,20 @@ def main():
     for c in rcols:  # not rated yet: the columns exist, empty
         if c not in full:
             full[c] = None
+    grp_tables = {}
+    if cfg.CONFIG.get("tests", {}).get("cross_species"):
+        grp_tables["claim_dataset_species"] = load_species_tests()
+    g_set = groups.settings(cfg.CONFIG)
+    if g_set is not None:  # [groups]: each claim's result per group of datasets and the difference (oktopy.groups)
+        from oktopy.claim_meta import RAW_SIGN_TEMPLATES
+        by, labels = g_set
+        f = ROOT / "inventory" / "datasets.tsv"
+        attrs = groups.attributes(pd.read_csv(f, sep="\t", dtype=str), by, labels) if f.exists() else {}
+        g_tests = pd.concat([tests] + ([grp_tables["claim_dataset_species"]] if grp_tables else []), ignore_index=True)
+        cg, cd = groups.compute(g_tests, dict(zip(full.claim_id, full.direction)),
+                                set(full.claim_id[full.null_claim.astype(str).isin(["1", "True", "true"])]), attrs, by,
+                                RAW_SIGN_TEMPLATES, own_species=dict(zip(full.claim_id, full.organisms)))
+        grp_tables.update(claim_group=cg, claim_group_diff=cd)
     syn_tables = {}
     if syn is not None:  # [synthesis]: statements over groups of claims, strata, landing narrative (docs/synthesis.md)
         res = synthesis.build(syn, ROOT, full, tests[["claim_id", "dataset", "outcome"]], datasets)
@@ -544,7 +574,7 @@ def main():
     tables = dict(claim=full, dataset=datasets, donor_group=donor_groups, source=sources,
                   claim_dataset=tests, claim_summary=ev_sum, claim_relation=rel, consensus_statement=stmts,
                   signature=sig_meta, claim_signature=sig_claim, signature_gene=sig_gene,
-                  source_discrepancy=disc, question=load_questions(), background=load_background(), **syn_tables)
+                  source_discrepancy=disc, question=load_questions(), background=load_background(), **syn_tables, **grp_tables)
     for k in ("regions", "cell_types", "diseases", "assays", "organisms"):
         tables[f"vocab_{k}"] = _read_tsv(VOCAB / f"{k}.tsv", VOCAB_COLS)
     tables["vocab_contrasts"] = pd.DataFrame([dict(code=k, kind=v[0], case_group=v[1], reference_group=v[2])

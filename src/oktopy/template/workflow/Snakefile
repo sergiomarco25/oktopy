@@ -32,7 +32,7 @@ OVERRIDES = [f for f in ("claims/contrast_overrides.tsv",) if (ROOT / f).exists(
 
 wildcard_constraints:
     ds="|".join(DS) or "none",
-    mode="internal|cross",
+    mode="internal|cross|species",
 
 
 def mem_mb(wc, attempt):
@@ -40,6 +40,13 @@ def mem_mb(wc, attempt):
 
 
 STORE = f"{R}/store/claim_store.sqlite"
+try:
+    import tomllib
+except ImportError:  # Python < 3.11
+    import tomli as tomllib
+_T = tomllib.loads((ROOT / "config" / "project.toml").read_text()).get("tests", {})
+# [tests] cross_species: the other species' claims too (context only, results/tests/species/)
+MODES = ["internal", "cross"] + (["species"] if _T.get("match_species") and _T.get("cross_species") else [])
 
 
 rule all:
@@ -98,7 +105,7 @@ rule tests:
     shell: "{OK} tests {wildcards.mode} {wildcards.ds}"
 
 rule meta:
-    input: expand(f"{R}/tests/{{mode}}/{{ds}}.tsv", mode=["internal", "cross"], ds=DS)
+    input: expand(f"{R}/tests/{{mode}}/{{ds}}.tsv", mode=MODES, ds=DS)
     output: f"{R}/meta/claim_meta.tsv"
     shell: "{OK} meta"
 
