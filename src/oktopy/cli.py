@@ -26,6 +26,8 @@ Re-tests, rating, store
   rating      rate every claim of the store (claims/store/claim_rating.tsv); --db / --out
   synthesis   check the synthesis statements and landing narrative against the store ([synthesis]); --draft
   atlas       the browsable atlas page of the store (reports/atlas.html); --public --db STORE for a release
+  manuscripts each paper's text with its claims highlighted and rated (reports/papers/); --fetch: licences and
+              openly licensed full texts (Europe PMC); --public --db STORE --out DIR for a release
 Robustness
   registry    validate the method registry (oktopy/methods.toml); --md OUT writes it as a page
   calibrate   de|sets|scores|composition|state|summary DATASET...: null checks of the current tests (results/robustness/)
@@ -53,6 +55,7 @@ COMMANDS = {"schema": "schema", "merge": "claims", "contexts": "contexts", "sign
             "pseudobulk": "pseudobulk", "de-cache": "de_cache", "de-log": "de_cache:rebuild_main", "tests": "retest",
             "meta": "claim_meta", "store": "build_store", "rating": "rating", "synthesis": "synthesis", "registry": "registry",
             "calibrate": "calibration", "power": "power", "multiverse": "multiverse", "perturb": "perturbation", "states": "states", "atlas": "atlas",
+            "manuscripts": "manuscripts",
             "release": "release", "serve": "mcp_server", "http": "mcp_http", "config": "config",
             "diff": "release_diff", "linked-data": "linked_data", "audit": "audit",
             "new": "newproject", "example": "example", "run": "runner"}

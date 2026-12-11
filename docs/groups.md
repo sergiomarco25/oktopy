@@ -66,3 +66,25 @@ Each claim page's "All tests" table has a "Group by" menu (the `[groups]` groupi
 region, assay and year from the dataset table). Each group gets a header row with its result, and the pattern and the
 test between groups are shown above the table. The other species' tests appear with the role "other species" and a
 "context" label, and in the forest plot marked "(other species)".
+
+## Models kept apart: the "contrast" grouping
+
+A grouping whose column is `"contrast"` groups each test by the comparison it used, labelled by
+`[groups.labels.<name>]` (first matching regular expression). With several counterparts per claim in
+`[tests] cross_species` (one per mouse model), a human claim's tests in bleomycin, silica and a genetic model each
+form their own group, and the human disease comparisons (IPF, other ILD) theirs:
+
+```toml
+[tests.cross_species]
+contrasts = { IPF_vs_control = ["bleo_fibrotic_vs_control", "silica_vs_control", "I73T_vs_control"] }
+
+[groups]
+by = { species = "species", model = "model", comparison = "contrast" }
+
+[groups.labels.comparison]
+"bleo" = "mouse: bleomycin"
+"silica" = "mouse: silica"
+"I73T" = "mouse: Sftpc I73T"
+"IPF" = "human: IPF"
+```
+The atlas landing page reads the evidence of each consensus statement through this grouping when it is set.

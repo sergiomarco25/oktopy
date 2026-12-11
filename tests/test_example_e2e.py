@@ -45,6 +45,38 @@ def _skip_or_fail(reason):
     pytest.skip(reason)
 
 
+def _smoke_atlas(page, tmp_path):
+    """Run the page in node (tests/atlas_smoke.js): as built, and with group comparisons added to its data."""
+    import json
+    from pathlib import Path
+    node = shutil.which("node")
+    if node is None:
+        if REQUIRED:
+            pytest.fail("node not installed")
+        return
+    smoke = Path(__file__).parent / "atlas_smoke.js"
+    r = subprocess.run([node, str(smoke), str(page)], capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout.startswith("ok"), r.stdout[-2000:] + r.stderr[-4000:]
+    s = page.read_text()
+    i = s.index("const D = ") + len("const D = ")
+    d, n = json.JSONDecoder().raw_decode(s[i:])
+    dss = [x["dataset"] for x in d["datasets"]]
+    c = d["claims"][0]["id"]
+    ev = [e for e in d["evidence"] if e["c"] == c]
+    d["groups"] = {
+        "by": {"species": "species", "tissue": "region"},
+        "attrs": {x: {"species": "human" if k % 2 == 0 else "mouse"} for k, x in enumerate(dss)},
+        "species_tests": [{**e, "role": "other_species", "con": "a", "cc": "b"} for e in ev],
+        "group": [{"claim_id": c, "grouping": "species", "grp": g, "k": 2, "datasets": "", "z": 2.5, "p": 0.01,
+                   "call": "holds", "est": 0.4, "se": 0.1, "own": int(g == "human")} for g in ("human", "mouse")],
+        "diff": [{"claim_id": c, "grouping": "species", "n_groups": 2, "pattern": "holds in all", "q": 5.0, "df": 1,
+                  "p_between": 0.02, "larger_in": "human", "few": 0}]}
+    g = tmp_path / "atlas_groups.html"
+    g.write_text(s[:i] + json.dumps(d) + s[i + n:])
+    r = subprocess.run([node, str(smoke), str(g)], capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout.startswith("ok"), r.stdout[-2000:] + r.stderr[-4000:]
+
+
 def test_worked_example_runs_and_rates_the_planted_claims(tmp_path):
     for mod in ("anndata", "scanpy"):
         try:
@@ -67,6 +99,7 @@ def test_worked_example_runs_and_rates_the_planted_claims(tmp_path):
     n_tests = con.execute("SELECT count(DISTINCT dataset) FROM claim_dataset WHERE outcome != 'not_testable'").fetchone()[0]
     assert n_tests == 2
     assert (out / "reports" / "atlas.html").stat().st_size > 50_000
+    _smoke_atlas(out / "reports" / "atlas.html", tmp_path)
     # certainty: two cohorts start at Moderate; never above High, the untested claim Very low
     cert = dict(con.execute("SELECT claim_id, certainty FROM claim WHERE origin = 'published'"))
     assert cert["jones2025-C04"] == "Very low" and {cert[c] for c in got} <= {"High", "Moderate", "Low", "Very low"}

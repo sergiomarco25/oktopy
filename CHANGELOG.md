@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased (0.7.0)
+
+- Annotated papers (`oktopy manuscripts`, docs/manuscripts.md): each paper's text with every sentence a claim was
+  taken from highlighted in the colour of the claim's rating, a note beside it (verdict, certainty, one square per
+  dataset test, the result per species or model, its consensus statements, a link to the atlas), related sentences
+  marked, a minimap and a "headline claims only" switch. `--fetch` reads each paper's licence from Europe PMC and
+  fetches the full text only where the licence allows adapted copies (CC BY, BY-SA, BY-NC, BY-NC-SA, CC0); other
+  papers get a page of their claims with short quotes and a link to the publisher. Claim pages link to the sentence.
+- Mouse models kept apart: `[tests] cross_species` contrasts may list several counterparts (one per model:
+  bleomycin, silica, a genetic model), each tested where the dataset has it; a `[groups]` grouping may be
+  `"contrast"`, the comparison each test used, labelled by `[groups.labels]` (store, atlas, papers).
+- Atlas redesign: a white page set in Source Serif 4 and IBM Plex Sans, hairline rules instead of boxed cards, colour
+  only for data. A landing page of figures (every claim as one square by rating, the consensus statements with the
+  evidence per species and model, the claims per cell type), drawn species icons, one glyph and colour per cell
+  lineage used on every page, an organ outline (`[atlas] organ = "lung"` or `"brain"`), a Methods page (papers,
+  claims, datasets with their embeddings, cell classes, tests, ratings, limits), and dataset embeddings
+  (results/umaps/<dataset>.json) shown on the dataset pages, coloured by cell class, the authors' labels or diagnosis.
+- Claims table: the dataset columns can be ordered and grouped by a dataset attribute (species, model, assay,
+  year, donors), with a band naming each group.
+- Fix (0.6.0): the claim page's "Group by" menu received the grouping names as a list and put every test under
+  "not reported"; it now receives the name -> column map.
+- Fix: dataset years stored as 8-byte integers are read back as numbers on the page.
+- Tests: the page script runs in node against stub DOM objects (claims table in every order, claim pages in every
+  grouping, landing, methods and dataset pages), and so do the annotated-paper pages.
+
 ## 0.6.0 (2026-12-10)
 
 - Tests in the other species (`[tests] cross_species`, with `match_species`): `oktopy tests species DATASET` tests

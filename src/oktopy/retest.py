@@ -950,10 +950,18 @@ def run(mode, ds, part="all", out_dir=None):
 
 
 def counterpart(contrast):
-    """The other species' contrast for a claim's contrast ([tests] cross_species contrasts), or None."""
+    """The other species' contrast for a claim's contrast ([tests] cross_species contrasts), or None. A list names
+    several (one per model: bleomycin, silica, a genetic model ...); the first is returned here, all by counterparts()."""
+    c = counterparts(contrast)
+    return c[0] if c else None
+
+
+def counterparts(contrast):
+    """Every counterpart contrast of a claim's contrast, in config order (a string or a list in the config)."""
     if contrast == "within":
-        return "within"
-    return (CROSS_SPECIES.get("contrasts", {}) or {}).get(contrast)
+        return ["within"]
+    v = (CROSS_SPECIES.get("contrasts", {}) or {}).get(contrast)
+    return [] if not v else [v] if isinstance(v, str) else list(v)
 
 
 def _run_species(todo, ds, sig, claims_all, notes, out_dir=None):
@@ -962,14 +970,18 @@ def _run_species(todo, ds, sig, claims_all, notes, out_dir=None):
     for c in todo.itertuples():
         base = {"claim_id": c.claim_id, "dataset": ds, "claim_contrast": c.contrast, "region_match": c.region_match,
                 "species_note": notes[c.claim_id]}
-        con = counterpart(c.contrast)
-        if c.status != "ok" or not con:
-            rows.append({**base, "contrast": con or "", "outcome": "not_testable",
+        cons = counterparts(c.contrast)
+        if c.status != "ok" or not cons:
+            rows.append({**base, "contrast": cons[0] if cons else "", "outcome": "not_testable",
                          "note": c.status if c.status != "ok" else
                          f"no counterpart of contrast '{c.contrast}' in this species ([tests] cross_species)"})
             continue
-        for r in test_claim(c._replace(contrast=con), ds, sig[sig.claim_id.eq(c.claim_id)], claims_all.loc[c.claim_id]):
-            rows.append({**base, "contrast": con, **r})
+        # every counterpart the dataset can test (each model is its own test); none testable: the first one's reason
+        per = [(con, test_claim(c._replace(contrast=con), ds, sig[sig.claim_id.eq(c.claim_id)],
+                                claims_all.loc[c.claim_id])) for con in cons]
+        hit = [(con, rs) for con, rs in per if any(r.get("outcome") != "not_testable" for r in rs)]
+        for con, rs in (hit or per[:1]):
+            rows += [{**base, "contrast": con, **r} for r in rs]
     out = (RES / "tests" if out_dir is None else type(RES)(out_dir)) / "species"
     out.mkdir(parents=True, exist_ok=True)
     df = pd.DataFrame(rows, columns=None if rows else ["claim_id", "dataset", "outcome"])

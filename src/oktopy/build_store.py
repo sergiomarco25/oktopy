@@ -538,7 +538,8 @@ def main():
         g_tests = pd.concat([tests] + ([grp_tables["claim_dataset_species"]] if grp_tables else []), ignore_index=True)
         cg, cd = groups.compute(g_tests, dict(zip(full.claim_id, full.direction)),
                                 set(full.claim_id[full.null_claim.astype(str).isin(["1", "True", "true"])]), attrs, by,
-                                RAW_SIGN_TEMPLATES, own_species=dict(zip(full.claim_id, full.organisms)))
+                                RAW_SIGN_TEMPLATES, own_species=dict(zip(full.claim_id, full.organisms)),
+                                labels=labels)
         grp_tables.update(claim_group=cg, claim_group_diff=cd)
     syn_tables = {}
     if syn is not None:  # [synthesis]: statements over groups of claims, strata, landing narrative (docs/synthesis.md)
