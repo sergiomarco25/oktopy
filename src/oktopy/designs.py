@@ -1045,4 +1045,17 @@ def design_test(ctx, ds, sigs=None):
               "tail_ratio"):
         if k in w and w[k] is not None and not (isinstance(w[k], float) and np.isnan(w[k])):
             out[k] = w[k]
-    return [out]
+    return [no_narrower(out)]
+
+
+def no_narrower(out):
+    """Widen se_native to |d_native| / |z| when that is larger.
+
+    The rating builds its interval from d_native and se_native. With few donors the analytic standard error of a
+    standardised mean is far narrower than the rank test allows (4 donors with similar values give d = 26, se = 9,
+    while a Wilcoxon test of 4 donors cannot reach p < 0.05); so the interval excludes 0 only when the design's own
+    test does."""
+    d, se, z = out.get("d_native"), out.get("se_native"), out.get("z", np.nan)
+    if d is not None and se is not None and np.isfinite(z) and abs(z) > 0:
+        out["se_native"] = max(float(se), abs(float(d)) / abs(float(z)))
+    return out

@@ -154,6 +154,15 @@ def test_parts_weakest_and_untestable(tmp_path, monkeypatch):
     assert r["outcome"] == "not_testable" and "missing" in r["note"]
 
 
+def test_native_interval_no_narrower_than_the_test():
+    # 4 donors with similar values: d = 26, analytic se = 9, but the Wilcoxon test gives z = 1.53 (p = 0.125)
+    r = designs.no_narrower({"z": 1.53, "d_native": 26.2, "se_native": 9.28})
+    assert abs(r["se_native"] - 26.2 / 1.53) < 1e-9 and abs(r["d_native"] / r["se_native"]) < 1.96
+    r = designs.no_narrower({"z": 5.0, "d_native": 1.0, "se_native": 0.3})  # already wider: unchanged
+    assert r["se_native"] == 0.3
+    assert "se_native" not in designs.no_narrower({"z": 2.0})
+
+
 def test_pseudotime_trend_and_order(tmp_path, monkeypatch):
     rng = np.random.default_rng(2)
     rows, sp = [], []
