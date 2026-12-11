@@ -16,6 +16,8 @@
 - `retest.state_existence_test` takes optional `cells` and `rng` (defaults unchanged).
 - Rating: a claim without an up/down direction whose informative tests are all curated designs is judged in the
   direction its designs test (their z is oriented to the claim); other claims are rated as before.
+- Dependencies: `pyarrow` joins the analysis extra and the conda environment (spatial designs read cell coordinates
+  from parquet).
 
 - Annotated papers (`oktopy manuscripts`, docs/manuscripts.md): each paper's text with every sentence a claim was
   taken from highlighted in the colour of the claim's rating, a note beside it (verdict, certainty, one square per

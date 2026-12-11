@@ -22,6 +22,7 @@ dependencies:
   - h5py>=3.8
   - python-igraph>=0.10
   - leidenalg>=0.10
+  - pyarrow>=14          # cell coordinates of curated spatial designs (parquet)
   - pytest>=7
   - snakemake-minimal>=8
   - snakemake-executor-plugin-slurm

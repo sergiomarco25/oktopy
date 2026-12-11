@@ -27,7 +27,7 @@ dependencies = [
 
 [project.optional-dependencies]
 # reading single-cell data: harmonise, relabel, pseudobulk, the re-tests that read nuclei
-analysis = ["anndata>=0.10", "scanpy>=1.10", "h5py>=3.8", "python-igraph>=0.10", "leidenalg>=0.10"]
+analysis = ["anndata>=0.10", "scanpy>=1.10", "h5py>=3.8", "python-igraph>=0.10", "leidenalg>=0.10", "pyarrow>=14"]
 # running the steps as a Snakemake workflow (laptop or SLURM)
 workflow = ["snakemake>=8", "snakemake-executor-plugin-slurm"]
 test = ["pytest>=7"]
