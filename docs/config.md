@@ -66,6 +66,7 @@ file system all nodes can read; keep the project folder (config, claims, code) i
 | `match_species` | `true`: a claim is tested only in datasets of its species (`claims/claim_species.tsv` claim_id/species, else the paper's `species` in `inventory/papers.tsv`; datasets: `species` in `inventory/datasets.tsv`); other pairs are not testable. Default false |
 | `cross_species` | with `match_species`: `{contrasts = {CLAIM_CONTRAST = OTHER_SPECIES_CONTRAST or [one per model]}}`; a list tests each model the dataset holds, kept apart; `oktopy tests species DATASET` tests each claim in the other species' datasets on the counterpart contrast (`within` keeps `within`). Context only, never in the rating (docs/groups.md) |
 | `states` | `true`: claims about subpopulations are tested on state labels (`config/states.toml`, `claims/state_claims.tsv`; [states.md](states.md)). Default false |
+| `designs` | `true`: claims listed in `claims/design_tests.tsv` are tested by a curated design (spatial niches and neighbourhoods, pathology measures, pseudotime, paths between states, gene correlation, ranking, co-expression, presence in one group, classifier; `oktopy.designs`, `claims/CURATED_TESTS.md`). Default false |
 
 ### `[rating]`
 | key | meaning |
@@ -124,7 +125,8 @@ continuous, covariate, within, not_available, unassigned).
 
 ## Files that set tests of single claims
 `claims/contrast_overrides.tsv` (claim_id, contrast, note), `claims/state_labels.tsv` (a state's share from the
-authors' labels) and `claims/sex_claims.tsv` (claims about one sex): `claims/CURATED_TESTS.md` in every project.
+authors' labels), `claims/sex_claims.tsv` (claims about one sex) and `claims/design_tests.tsv` (curated designs, with
+`[tests] designs`): `claims/CURATED_TESTS.md` in every project.
 Curated gene signatures: `claims/signatures/<paper>.tsv` (`claims/SIGNATURES.md`).
 
 ## Environment variables

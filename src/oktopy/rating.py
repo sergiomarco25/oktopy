@@ -199,6 +199,9 @@ def rate_claim(c, t, cohort_of, cov):
                 "associated_neg": -1}.get(c.direction, 0)
     source = PAPER_TO_DATASET.get(c.paper, c.source_dataset)
     inf = t[t.outcome.isin(["reproduced", "direction_only", "not_reproduced", "contradicted"]) & t.z.notna()].copy()
+    if expected == 0 and len(inf) and inf.template_used.astype(str).str.startswith("design_").all():
+        expected = 1  # curated designs (oktopy.designs) report z oriented to what the claim says (positive = as
+        #               claimed), so a claim without an up/down direction is judged in the direction its design tests
     out = dict(claim_id=c.claim_id, family="", verdict="Untested", certainty="Very low", start="Very low",
                k_tests=len(inf), k_cohorts=0, est=np.nan, lo=np.nan, hi=np.nan, i2=np.nan, concordance=np.nan,
                z_comb=np.nan, detect=np.nan,
