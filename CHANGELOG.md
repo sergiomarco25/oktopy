@@ -2,6 +2,12 @@
 
 ## Unreleased (0.7.0)
 
+- Other-species rating (with `[rating] scheme = "score"` and `[tests] cross_species`): each claim is rated again on
+  its tests in the other species, one support score and verdict per target model (`claim_rating_species.tsv`, store
+  table `claim_rating_species`), kept apart from the claim's own rating; a partial state counterpart counts as
+  indirect evidence. The page shows these ratings under the claim's rating, in the claims matrix and on paper
+  cards, and the other-species tests as hatched cells of the matrix. The store keeps `state_counterpart` and
+  `state_relation` of each other-species test.
 - Curated test designs (`oktopy.designs`, opt-in with `[tests] designs = true` and `claims/design_tests.tsv`): tests
   for claims whose design the templates do not cover - shares of the authors' spatial niches (donors; grades of
   sections compared with a donor-respecting permutation), niche-composition distances, neighbour enrichment in

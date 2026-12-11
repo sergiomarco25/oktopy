@@ -297,7 +297,7 @@ def load_species_tests():
     fs = sorted((RES / "tests" / "species").glob("*.tsv"))
     keep = ["claim_id", "dataset", "role", "variant", "contrast", "claim_contrast", "species_note", "region_match",
             "template_used", "outcome", "effect", "z", "p", "n_case", "n_ref", "regions_tested", "classes_tested",
-            "set_test", "note", "d_native", "se_native"]
+            "set_test", "note", "d_native", "se_native", "state_counterpart", "state_relation"]
     t = pd.concat([pd.read_csv(f, sep="\t", low_memory=False) for f in fs], ignore_index=True) if fs else \
         pd.DataFrame(columns=keep)
     t["role"] = "other_species"
@@ -531,13 +531,17 @@ def main():
     grp_tables = {}
     if cfg.CONFIG.get("tests", {}).get("cross_species"):
         grp_tables["claim_dataset_species"] = load_species_tests()
+        sp_f = OUT_GIT / "claim_rating_species.tsv"  # the support score's other-species rating (oktopy.rating)
+        if sp_f.exists() and cfg.CONFIG.get("rating", {}).get("scheme") == "score":  # not a stale earlier file
+            grp_tables["claim_rating_species"] = pd.read_csv(sp_f, sep="\t")
     g_set = groups.settings(cfg.CONFIG)
     if g_set is not None:  # [groups]: each claim's result per group of datasets and the difference (oktopy.groups)
         from oktopy.claim_meta import RAW_SIGN_TEMPLATES
         by, labels = g_set
         f = ROOT / "inventory" / "datasets.tsv"
         attrs = groups.attributes(pd.read_csv(f, sep="\t", dtype=str), by, labels) if f.exists() else {}
-        g_tests = pd.concat([tests] + ([grp_tables["claim_dataset_species"]] if grp_tables else []), ignore_index=True)
+        g_tests = pd.concat([tests] + ([grp_tables["claim_dataset_species"]] if "claim_dataset_species" in grp_tables
+                                       else []), ignore_index=True)
         cg, cd = groups.compute(g_tests, dict(zip(full.claim_id, full.direction)),
                                 set(full.claim_id[full.null_claim.astype(str).isin(["1", "True", "true"])]), attrs, by,
                                 RAW_SIGN_TEMPLATES, own_species=dict(zip(full.claim_id, full.organisms)),

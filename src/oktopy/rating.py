@@ -324,6 +324,8 @@ def rate_claim(c, t, cohort_of, cov):
             f.append("sorted nuclei")
         if str(r.get("state_source", "")) == "transferred":  # [tests] states: labels from another dataset's authors
             f.append("transferred state labels")
+        if str(r.get("state_relation", "")) == "partial":  # other-species rating: the counterpart state overlaps only
+            f.append("partial state counterpart")
         inf.at[i, "flag"] = ";".join(f)
 
     # ---- verdict and pooled estimate
@@ -499,6 +501,65 @@ def rate_claim(c, t, cohort_of, cov):
 
 BACKGROUND = {}  # claim id -> reference-knowledge record that directly supports it (claims/background.yaml)
 
+SPECIES_COLS = ["claim_id", "target", "family", "verdict", "certainty", "k_tests", "k_cohorts", "score",
+                "score_loo_min", "score_loo_max", "score_pivot", "n_for", "n_against", "est", "lo", "hi", "reasons"]
+
+
+def load_species_tests():
+    """The other species' tests of the store (claim_dataset_species, [tests] cross_species), or None."""
+    con = sqlite3.connect(DB)
+    have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    t = pd.read_sql("SELECT * FROM claim_dataset_species", con) if "claim_dataset_species" in have else None
+    con.close()
+    if t is None or t.empty:
+        return None
+    for c in ("z", "p", "effect", "n_case", "n_ref", "d_native", "se_native"):
+        t[c] = pd.to_numeric(t[c], errors="coerce") if c in t else np.nan
+    fs = sorted((cfg.RESULTS / "tests" / "species").glob("*.tsv"))
+    if fs:  # n_tests and the state counterpart's relation are in the engine outputs
+        raw = pd.concat([pd.read_csv(f, sep="\t", usecols=lambda c: c in (
+            "claim_id", "dataset", "variant", "contrast", "n_tests", "state_relation")) for f in fs], ignore_index=True)
+        raw["variant"] = raw.get("variant", pd.Series(index=raw.index, dtype=object)).astype(object)
+        t["variant"] = t["variant"].astype(object)
+        raw = raw.drop_duplicates(["claim_id", "dataset", "variant", "contrast"])
+        t = t.drop(columns=[c for c in ("n_tests", "state_relation") if c in t]).merge(
+            raw, on=["claim_id", "dataset", "variant", "contrast"], how="left")
+    else:
+        t["n_tests"] = np.nan
+    return t
+
+
+def species_ratings(claims, cohort_of, cov):
+    """Support-score scheme with [tests] cross_species: each claim rated again on its tests in the other species, one
+    rating per target (the test's comparison under the [groups] "contrast" grouping's labels, so mouse models stay
+    apart; else the comparison code). Kept apart from the claim's own rating, which never reads these tests. A test of
+    a state counterpart that only partly matches the claim's state counts as indirect evidence."""
+    t = load_species_tests() if SCHEME == "score" else None
+    if t is None:
+        return None
+    from oktopy import groups
+    rules, model_of = [], {}
+    s = groups.settings(cfg.CONFIG)
+    if s is not None:
+        key = next((g for g, col in s[0].items() if col == "contrast"), None)
+        rules = s[1].get(key, []) if key else []
+        f = ROOT / "inventory" / "datasets.tsv"
+        grp = "model" if "model" in s[0] else "species" if "species" in s[0] else None
+        if grp and f.exists():  # comparisons within cases are labelled by the dataset's model, so models stay apart
+            model_of = {d: a.get(grp, "") for d, a in groups.attributes(pd.read_csv(f, sep="\t", dtype=str), *s).items()}
+    t["target"] = [(f"{model_of[d]}, {groups.label(c, rules) if rules else c}" if str(c) == "within" and model_of.get(d)
+                    else groups.label(c, rules) if rules else str(c)) for c, d in zip(t.contrast, t.dataset)]
+    rows = []
+    by = dict(tuple(t.groupby("claim_id")))
+    for c in claims.itertuples():
+        for target, sub in by.get(c.claim_id, t.iloc[:0]).groupby("target"):
+            r, _ = rate_claim(c, pick_variant(sub), cohort_of, cov)  # one test per dataset and target
+            if r["verdict"] == "Untested":
+                continue
+            r["target"] = target
+            rows.append({k: r.get(k, np.nan) for k in SPECIES_COLS})
+    return pd.DataFrame(rows, columns=SPECIES_COLS)
+
 
 def main():
     import argparse
@@ -535,6 +596,10 @@ def main():
     rt.round(4).to_csv(OUT / "claim_rating.tsv", sep="\t", index=False)
     (pd.concat(per_test).round(4) if per_test else pd.DataFrame(columns=["claim_id", "dataset"])).to_csv(
         OUT / "rating_tests.tsv", sep="\t", index=False)
+    sp = species_ratings(claims, cohort_of, cov)
+    if sp is not None:  # kept apart from claim_rating.tsv; the store loads it as claim_rating_species
+        sp.round(4).to_csv(OUT / "claim_rating_species.tsv", sep="\t", index=False)
+        print("other species:", sp.groupby("target").verdict.value_counts().to_string(), "\n")
     xt = pd.crosstab(rt.old_tier, [rt.verdict, rt.certainty])
     xt.to_csv(OUT / "rating_vs_tiers.tsv", sep="\t")
     print(rt.verdict.value_counts().to_string(), "\n")

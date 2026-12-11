@@ -96,6 +96,8 @@ dl.kv dt{color:var(--muted)}dl.kv dd{margin:0}
 .mrow:hover{background:var(--accent-soft)}
 .mrow .s{padding:4px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
 .mcell{width:14px;height:14px;border-radius:0;margin:2px}
+.mcell.xs{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.75) 0 2px,transparent 2px 4px)}
+.sptag{display:inline-block;font:500 10.5px/1.3 var(--sans);color:var(--muted);margin:2px 8px 0 0;white-space:nowrap}.sptag i{display:inline-block;width:8px;height:8px;margin-right:3px;vertical-align:0}
 .mhead{display:grid;grid-template-columns:132px 196px repeat(var(--nd),18px) minmax(240px,1fr);align-items:end;position:sticky;top:50px;background:var(--panel);z-index:2;border-bottom:1px solid var(--line)}
 .mhead div.gb{font-size:11px;color:var(--ink2);border-left:2px solid var(--line);padding:2px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;align-self:stretch}
 .mhead div.v{writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;color:var(--ink2);height:96px;padding:2px 0;cursor:pointer;white-space:nowrap}
@@ -266,12 +268,19 @@ const P = Object.fromEntries(D.papers.map(p => [p.id, p]));
 const ST = Object.fromEntries(D.statements.map(s => [s.statement_id, s]));
 const EV_C = {}, EV_D = {};
 for (const e of D.evidence) { (EV_C[e.c] ??= []).push(e); (EV_D[e.d] ??= []).push(e); }
-// group comparisons ([groups], oktopy.groups) and the other species' tests ([tests] cross_species): context on the
-// claim page only; never counted in ratings, summaries or the dataset pages
+// group comparisons ([groups], oktopy.groups) and the other species' tests ([tests] cross_species): shown on the
+// claim page and as hatched cells of the claims matrix; never counted in the claim's own rating, summaries or the
+// dataset pages
 const GRPD = D.groups || {};
 if (Array.isArray(GRPD.by)) GRPD.by = Object.fromEntries(GRPD.by.map(k => [k, k]));
 const SPT_C = {};
 for (const e of (GRPD.species_tests || [])) (SPT_C[e.c] ??= []).push(e);
+// the support score's rating in the other species ([tests] cross_species with [rating] scheme = "score"): one per
+// target model, shown beside the claim's own rating and never merged into it
+const SPR_C = {};
+for (const r of (GRPD.species_rating || [])) (SPR_C[r.c] ??= []).push(r);
+const spMini = c => (SPR_C[c.id] || []).map(r => `<span class="sptag" title="Tested in ${esc(r.target)} (other species, rated apart): ${esc(r.verdict)}, support score ${Math.round(+r.score)}, ${r.k} dataset${r.k == 1 ? "" : "s"}"><i style="background:${VCOL(r.verdict)}"></i>${esc(r.target)} ${Math.round(+r.score)}</span>`).join("");
+const SPT_INF = e => e && e.o !== "not_testable" && e.z != null;
 const GRP_OF = {}, GDIFF_OF = {};
 for (const g of (GRPD.group || [])) ((GRP_OF[g.claim_id] ??= {})[g.grouping] ??= {})[g.grp] = g;
 for (const g of (GRPD.diff || [])) (GDIFF_OF[g.claim_id] ??= {})[g.grouping] = g;
@@ -680,7 +689,7 @@ function mCard(doc, c) {
     <div class="h"><span class="v">${esc(c.verdict)}${mdots(c.certainty)}</span><span class="id">${esc(c.id.replace(doc.paper + "-", ""))}${head ? " · headline" : ""}</span></div>
     <div class="st">${esc(c.statement)}</div>
     ${t.length ? `<div class="mstrip">${sq(own)}${other.length ? `<span class="sep"></span>${sq(other)}` : ""}</div>
-    <div class="mgrp">${own.length ? `reproduced in ${rep} of ${own.length} datasets tested` : "no test in the claim's species"}${other.length ? ` · ${other.length} tests in the other species (context)` : ""}</div>${mGroupLine(c)}` :
+    <div class="mgrp">${own.length ? `reproduced in ${rep} of ${own.length} datasets tested` : "no test in the claim's species"}${other.length ? ` · ${other.length} tests in the other species${SPR_C[c.id] ? "" : " (context)"}` : ""}</div>${SPR_C[c.id] ? `<div class="mgrp">Other species: ${spMini(c)}</div>` : ""}${mGroupLine(c)}` :
     `<div class="mgrp">Not tested${why ? `: ${esc(why[1])}` : " in the harmonised datasets."}</div>`}
     <div class="mmore">${c.reasons ? esc(c.reasons) : ""}</div>
     <div class="mgo"><a href="#claim/${enc(c.id)}">Evidence across datasets →</a>${c.statements.map(s => `<a href="#statement/${enc(s.id)}" title="${esc(s.t)}">${esc(s.id)} · ${esc(s.v || "")}</a>`).join("")}</div></div>`;
@@ -1246,7 +1255,7 @@ pages.claims = params => {
     <select id="cfo"><option value="">Published claims and findings</option><option value="published" ${cf.origin === "published" ? "selected" : ""}>Published claims only</option><option value="finding" ${cf.origin === "finding" ? "selected" : ""}>This study's findings only</option></select>
     <select id="cfd">${opt(DSORDER, cf.ds, "All source datasets")}</select>${SPLIT ? `<select id="cfs"><option value="">All species</option>${SPECIES.map(s => `<option value="${esc(s)}" ${s === cf.species ? "selected" : ""}>${esc(spName(s))} claims</option>`).join("")}</select>` : ""}${GP_OPTS.length ? `<select id="cfg"><option value="">Any group pattern</option>${GP_OPTS.map(([v, n]) => { const [k, pat] = v.split("|"); return `<option value="${esc(v)}" ${v === cf.gp ? "selected" : ""}>${esc(k)}: ${esc(pat === "differ" ? "groups differ (p < 0.05)" : pat)} (${n})</option>`; }).join("")}</select>` : ""}
     <label class="sub">Datasets by <select id="cfx"><option value="">as listed</option>${[...Object.keys(DS_ORDER), "donors"].map(k => `<option value="${esc(k)}" ${k === cf.order ? "selected" : ""}>${esc(k === "donors" ? "donors (most first)" : k)}</option>`).join("")}</select></label></div>
-    ${outLegend()}<div class="note">Outlined square: the claim's own source data.</div><div id="cmat"></div></section>`;
+    ${outLegend()}<div class="note">Outlined square: the claim's own source data.${Object.keys(SPT_C).length ? " Hatched square: a test in the other species, on the counterpart comparison (genes by one-to-one orthologue, cell states by their curated counterpart); these tests have their own rating per model, shown under the claim's rating, and never change it." : ""}</div><div id="cmat"></div></section>`;
 };
 function drawMatrix() {
   const el = $("#cmat"); if (!el) return;
@@ -1258,8 +1267,9 @@ function drawMatrix() {
   const band = bands.length ? `<div></div><div></div>${bands.map(([l, n]) => `<div class="gb" style="grid-column:span ${n}" title="${esc(cf.order)}: ${esc(l)} (${n} dataset${n === 1 ? "" : "s"})">${esc(l)}</div>`).join("")}<div></div>` : "";
   const head = `<div class="mhead" style="--nd:${COLS.length}">${band}<div class="sub" style="padding:4px 8px">${list.length} claims</div><div class="sub" style="padding:4px 8px">rating</div>${COLS.map(d => `<div class="v" data-href="#dataset/${enc(d)}">${esc(d)}</div>`).join("")}<div class="sub" style="padding:4px 8px">statement</div></div>`;
   el.innerHTML = `<div class="matrix">${head}${list.map(c => { const ev = Object.fromEntries((EV_C[c.id] || []).map(e => [e.d, e]));
-    return `<div class="mrow" style="--nd:${COLS.length}" data-href="#claim/${enc(c.id)}"><div class="s sub">${esc(c.id)}</div><div class="s" style="font-size:11.5px">${ratingBadge(c)}</div>${COLS.map(d => { const e = ev[d];
-      return `<div class="mcell" style="background:${e ? (OUT[e.o] || OUT.not_testable)[1] : "transparent"};${e && e.role === "source" ? "outline:2px solid var(--ink);outline-offset:-1px" : ""}"${e ? attr(tip(d, [(OUT[e.o] || [e.o])[0] + (e.role === "source" ? " · source data" : ""), e.z != null ? `z ${f2(e.z)}` : null, e.nc != null ? `${e.nc} vs ${e.nr} units` : null])) : ""}></div>`; }).join("")}<div class="s">${originBadge(c)}${esc(c.statement)}</div></div>`; }).join("")}</div>`;
+    for (const e of (SPT_C[c.id] || [])) if (!ev[e.d] || (!SPT_INF(ev[e.d]) && ev[e.d].role === "other_species" && SPT_INF(e))) ev[e.d] = e;
+    return `<div class="mrow" style="--nd:${COLS.length}" data-href="#claim/${enc(c.id)}"><div class="s sub">${esc(c.id)}</div><div class="s" style="font-size:11.5px">${ratingBadge(c)}${SPR_C[c.id] ? `<div>${spMini(c)}</div>` : ""}</div>${COLS.map(d => { const e = ev[d], xs = e && e.role === "other_species";
+      return `<div class="mcell${xs ? " xs" : ""}" style="background-color:${e ? (OUT[e.o] || OUT.not_testable)[1] : "transparent"};${e && e.role === "source" ? "outline:2px solid var(--ink);outline-offset:-1px" : ""}"${e ? attr(tip(d, [(OUT[e.o] || [e.o])[0] + (e.role === "source" ? " · source data" : xs ? ` · other species, on ${e.con || "the counterpart comparison"}; rated apart` : ""), e.z != null ? `z ${f2(e.z)}` : null, e.nc != null ? `${e.nc} vs ${e.nr} units` : null])) : ""}></div>`; }).join("")}<div class="s">${originBadge(c)}${esc(c.statement)}</div></div>`; }).join("")}</div>`;
 }
 function bindClaims() {
   const b = (id, k) => { const e = $("#" + id); if (e) e.addEventListener("input", () => { cf[k] = e.value; drawMatrix(); }); };
@@ -1283,7 +1293,7 @@ pages.claim = id => {
   ${c.quote ? `<blockquote>“${esc(c.quote)}” — ${esc(c.location)}${paperHref(c.paper, c.id) && !isF(c) ? ` · <a href="${paperHref(c.paper, c.id)}">read it in the paper →</a>` : ""}</blockquote>` : ""}
   ${isF(c) ? `<div class="sub">Produced by <code>${esc(c.analysis_script)}</code> from <code>${esc(c.analysis_results)}</code>; the evidence is read from that table at every build.${c.notes ? `<br>Note: ${esc(c.notes)}` : ""}</div>` :
     `<div class="sub">${esc(p.title || "")} ${p.doi ? `<a href="https://doi.org/${esc(p.doi)}" target="_blank" rel="noopener">doi:${esc(p.doi)}</a>` : ""}</div>`}
-  ${ratingPanel(c)}
+  ${ratingPanel(c)}${speciesRatingPanel(c)}
   ${bgBox(BG_OF_CLAIM(id), {claim: id})}
   <section class="card"><div class="two"><div><h2>Evidence across datasets</h2><p class="sub">Test statistic in each dataset where the claim could be tested: z, positive = change in the direction the paper claims. Colour = outcome.</p>
     ${tested.length ? forest(dot, {width: 560, labelW: 200, axis: "test z (positive = in the claimed direction)", max: zmax}) : `<div class="empty">Not tested${D.untested?.[id] ? `: ${esc(D.untested[id][1])}` : " in the harmonised data."}</div>`}${outLegend()}<div>${strip(id)}</div></div>
@@ -1354,6 +1364,11 @@ function scoreBlock(c) {
   return `<div class="scorebox"><div class="scorenum">${Math.round(S)}<small>/100</small></div><div>${svg}
   <div class="sub">Support score: the probability, pooling every dataset's test, ${what}. ${isFinite(lo) && hi > lo ? `Leaving out any one dataset it stays between ${Math.round(lo)} and ${Math.round(hi)}${c.score_pivot ? ` (most sensitive to ${esc(c.score_pivot)})` : ""}. ` : "One dataset only. "}${c.n_for} dataset${c.n_for == 1 ? "" : "s"} reproduce it, ${c.n_against} go${c.n_against == 1 ? "es" : ""} against it.
   Supported: ≥ 95 with at least two datasets and ≥ 80 whichever dataset is left out (detection claims: two datasets detect it); likely: ≥ 80; contradicted and likely not: the mirror. One dataset alone never decides a verdict.</div></div></div>`;
+}
+function speciesRatingPanel(c) {
+  const l = SPR_C[c.id] || []; if (!l.length) return "";
+  return `<section class="card"><div class="sechead"><div><h2>In the other species</h2><p class="sub">The claim re-tested in the other species' datasets on the counterpart comparison (genes by one-to-one orthologue, cell states by their curated counterpart), rated with the same support score, one rating per model. Kept apart from the rating above, which uses only the claim's own species.</p></div></div>
+  ${l.map(r => `<h3>${esc(r.target)}: <span style="color:${VCOL(r.verdict)}">${esc(r.verdict)}</span>, ${esc((r.certainty || "").toLowerCase())} certainty</h3>${scoreBlock({score: r.score, score_loo_min: r.lmin, score_loo_max: r.lmax, n_for: r.n_for, n_against: r.n_against, family: r.family, null_claim: c.null_claim})}`).join("")}</section>`;
 }
 function ratingPanel(c) {
   if (!c.verdict) return "";

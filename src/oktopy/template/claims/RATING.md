@@ -170,3 +170,10 @@ verdict must survive the loss of any one dataset. Store columns: `score`, `score
 `score_pivot`, `n_for`, `n_against`. Values (`SCORE` in `oktopy.rating`): prior_sd 1.0, tau_sd 0.5, supported
 0.95, likely 0.80, equiv 0.2.
 
+**Other species.** With `[tests] cross_species` the score also rates each claim on its tests in the other species
+(`oktopy tests species`: genes by one-to-one orthologue, cell states by their curated counterpart), one rating per
+target model (the test's comparison, labelled by the `[groups]` "contrast" grouping, so mouse models stay apart),
+by the same rules and certainty domains; a test of a counterpart state that only partly matches the claim's state is
+indirect evidence. These ratings go to `claim_rating_species.tsv` (store table `claim_rating_species`) and are shown
+beside the claim's own rating; they never change it.
+

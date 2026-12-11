@@ -370,6 +370,10 @@ def groups_data(db):
         for k in ("effect", "z", "p"):
             t[k] = pd.to_numeric(t[k], errors="coerce")
         out["species_tests"] = recs(t)
+    if "claim_rating_species" in have:  # the support score's rating in the other species, one per target model
+        out["species_rating"] = recs(pd.read_sql("""SELECT claim_id c, target, family, verdict, certainty, k_tests k,
+                                     score, score_loo_min lmin, score_loo_max lmax, n_for, n_against
+                                     FROM claim_rating_species""", con))
     if "claim_group" in have:
         out["group"] = recs(pd.read_sql("SELECT * FROM claim_group", con))
         out["diff"] = recs(pd.read_sql("SELECT * FROM claim_group_diff", con))

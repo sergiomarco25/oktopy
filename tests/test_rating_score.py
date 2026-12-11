@@ -78,3 +78,22 @@ def test_score_monotone_and_bounded():
 def test_interval_scheme_unchanged():
     out, _ = rating.rate_claim(CLAIM, _tests([5.0]), COHORTS, pd.Series(dtype=object))
     assert rating.SCHEME == "interval" and "score" not in out
+
+
+def test_other_species_rated_apart_per_model(monkeypatch):
+    """[tests] cross_species with the score: one rating per target model (the [groups] contrast labels), never mixed
+    with the claim's own rating, and off without the score."""
+    monkeypatch.setattr(rating, "SCHEME", "score")
+    sp = pd.concat([_tests([4.0, 3.5, 4.5]).assign(contrast="bleo_fibrotic_vs_control"),
+                    _tests([-3.0, -2.5]).assign(contrast="silica_vs_control", dataset=["E", "F"])], ignore_index=True)
+    sp["role"], sp["state_relation"] = "other_species", ["same", "same", "partial", "same", "same"]
+    monkeypatch.setattr(rating, "load_species_tests", lambda: sp)
+    monkeypatch.setattr(rating.cfg, "CONFIG", {"groups": {"by": {"comparison": "contrast"}, "labels": {"comparison": {
+        "bleo": "mouse: bleomycin", "silica": "mouse: silica"}}}})
+    claims = pd.DataFrame([vars(CLAIM)])
+    out = rating.species_ratings(claims, COHORTS, pd.Series(dtype=object)).set_index("target")
+    assert set(out.index) == {"mouse: bleomycin", "mouse: silica"}
+    assert out.loc["mouse: bleomycin", "verdict"] == "Supported" and out.loc["mouse: bleomycin", "k_tests"] == 3
+    assert out.loc["mouse: silica", "verdict"] in ("Contradicted", "Likely not")
+    monkeypatch.setattr(rating, "SCHEME", "interval")
+    assert rating.species_ratings(claims, COHORTS, pd.Series(dtype=object)) is None
