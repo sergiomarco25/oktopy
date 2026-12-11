@@ -522,6 +522,8 @@ def main():
              "reasons", "not_assessed", "scope_tested", "scope_held", "caveats"]
     if "robustness" in rating:  # rating with [rating] robustness = true (claims/RATING.md 2.1.0)
         rcols.insert(rcols.index("dependence") + 1, "robustness")
+    if "score" in rating:  # [rating] scheme = "score" (rules 3.0.0): the support score and its leave-one-out range
+        rcols += ["score", "score_loo_min", "score_loo_max", "score_pivot", "n_for", "n_against"]
     full = full.merge(rating[["claim_id"] + [c for c in rcols if c in rating]], on="claim_id", how="left")
     for c in rcols:  # not rated yet: the columns exist, empty
         if c not in full:

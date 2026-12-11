@@ -1,0 +1,65 @@
+"""Rating rules 3.0.0, the support score ([rating] scheme = "score"; claims/RATING.md section 7): one dataset never
+decides Supported or Contradicted, a firm verdict survives leaving any dataset out, and without the switch the
+interval rules apply."""
+from types import SimpleNamespace
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from oktopy import rating
+
+CLAIM = SimpleNamespace(claim_id="x-C01", direction="up", paper="x", source_dataset="A", unit_of_analysis="donor",
+                        regions="", cell_state="", organisms="human", null_claim=0)
+COHORTS = {d: d for d in "ABCDEF"}
+
+
+def _tests(zs, n=40):
+    out = {True: "reproduced", False: "contradicted"}
+    return pd.DataFrame([{"claim_id": CLAIM.claim_id, "dataset": d, "variant": "",
+                          "outcome": out[z > 0] if abs(z) > 1.96 else "not_reproduced", "z": z, "p": 1e-4,
+                          "template_used": "geneset_shift", "role": "cross", "region_match": "same", "n_case": n,
+                          "n_ref": n, "n_tests": 1, "d_native": np.nan, "se_native": np.nan, "regions_tested": "R1"}
+                         for d, z in zip("ABCDEF", zs)])
+
+
+@pytest.fixture
+def score(monkeypatch):
+    monkeypatch.setattr(rating, "SCHEME", "score")
+    return lambda zs: rating.rate_claim(CLAIM, _tests(zs), COHORTS, pd.Series(dtype=object))[0]
+
+
+def test_one_dataset_is_likely_not_supported(score):
+    out = score([5.0])
+    assert out["verdict"] == "Likely supported" and out["score"] >= 95
+
+
+def test_consistent_datasets_supported(score):
+    out = score([4.0, 3.5, 4.5])
+    assert out["verdict"] == "Supported" and out["score_loo_min"] >= 80 and out["n_for"] == 3
+
+
+def test_one_outlier_does_not_contradict(score):
+    out = score([3.0, 3.0, 3.0, -6.0])
+    assert out["verdict"] != "Contradicted" and out["n_against"] == 1
+
+
+def test_consistent_opposite_contradicted(score):
+    out = score([-4.0, -3.5, -4.5])
+    assert out["verdict"] == "Contradicted" and out["score"] <= 5 and out["score_loo_max"] <= 20
+
+
+def test_single_opposite_is_likely_not(score):
+    assert score([-5.0])["verdict"] == "Likely not"
+
+
+def test_score_monotone_and_bounded():
+    se = np.array([.25, .25])
+    vals = [rating.score_prob(np.array([d, d]), se) for d in (-1, -.3, 0, .3, 1)]
+    assert all(0 <= v <= 1 for v in vals) and vals == sorted(vals) and abs(vals[2] - .5) < .02
+    assert rating.beta_prob(5, 5) > .95 and rating.beta_prob(0, 5) < .05
+
+
+def test_interval_scheme_unchanged():
+    out, _ = rating.rate_claim(CLAIM, _tests([5.0]), COHORTS, pd.Series(dtype=object))
+    assert rating.SCHEME == "interval" and "score" not in out

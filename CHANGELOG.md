@@ -32,6 +32,19 @@
 - Cell types carry their glyph on the cell-type pages and claim pages.
 - `[atlas] brand` and `noun`: the name in the header and what the page calls itself in running text (default
   "atlas"; e.g. "review").
+- Support score (rules 3.0.0, opt-in with `[rating] scheme = "score"`; claims/RATING.md section 7): each claim gets
+  a score from 0 to 100, the posterior probability (Bayesian random effects on the datasets' SMDs; a Beta posterior on
+  the detection share for patterns) that the claim holds, and its range when any one dataset is left out. Supported
+  and Contradicted need at least two datasets on that side and must survive leaving any one out; otherwise "Likely
+  supported" or "Likely not". One dataset can no longer contradict a claim that the others reproduce. Store columns
+  `score`, `score_loo_min`, `score_loo_max`, `score_pivot`, `n_for`, `n_against`; the claim page draws the score
+  with its range and bands. Without the switch nothing changes.
+- Genes pages from pooled differential expression (opt-in, `[atlas] gene_meta = [contrast, ...]` with
+  `gene_meta_labels`): per contrast and cell class the genes up and down across datasets (weighted Stouffer over the
+  edgeR tables of every dataset, weighted mean logFC, share of datasets in the same direction, BH FDR per class) as
+  heatmaps, the genes the claims name by family with their verdicts, and a page per gene across classes.
+- Annotated papers: the notes are folded under their paragraph and open on a click of the sentence (or "Show all
+  notes"), so the text stays compact and each note sits next to its sentence.
 - Fix (0.6.0): the claim page's "Group by" menu received the grouping names as a list and put every test under
   "not reported"; it now receives the name -> column map.
 - Fix: dataset years stored as 8-byte integers are read back as numbers on the page.

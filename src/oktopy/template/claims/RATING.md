@@ -19,6 +19,11 @@ labels in that dataset were transferred from other datasets' author labels rathe
 authors (section 4). Such tests exist only in projects with `[tests] states = true` (oktopy.states); rows of such a
 project record 2.2.0. A project without that switch is rated as before and records 2.1.1 (with robustness) or 2.0.0.
 
+Version 3.0.0 (opt-in with `[rating] scheme = "score"`, section 7) replaces the verdict of section 3 with a
+**support score** from 0 to 100 and its leave-one-dataset-out range, and adds two verdicts, "Likely supported" and
+"Likely not". Certainty (section 4) is unchanged. Rows of such a project record 3.0.0; a project without the switch
+is rated as above.
+
 ## 1. Inputs
 
 For each claim, the informative re-tests: rows of `claim_dataset` with outcome `reproduced`, `direction_only`,
@@ -128,3 +133,37 @@ All thresholds are initial values for the sensitivity analysis, kept together in
 | detect_supported | 2/3 | pattern family detection |
 | confound_r | 0.5 | correlation of a contrast with age that flags age confounding (opt-in) |
 | defining_r | 0.9 | correlation above which a covariate defines the contrast: not adjusted for, not flagged (opt-in) |
+
+## 7. Support score (version 3.0.0, opt-in)
+
+Section 3 makes each verdict a yes/no on an interval, so one large dataset can decide it: a pooled interval dominated
+by one dataset can call a claim Contradicted that three of four datasets reproduce. With `[rating] scheme = "score"`
+the verdict comes from a graded score instead.
+
+**Effect family.** A Bayesian random-effects model of the datasets' SMDs d_i with standard errors s_i:
+d_i ~ N(μ, s_i² + τ²), prior μ ~ N(0, 1) and τ ~ half-normal(0.5), evaluated on a grid (no sampling, so the score
+is reproducible). The **support score** is 100 × P(μ on the claimed side | data); for claims without a direction
+100 × P(|μ| ≥ 0.2); for null claims 100 × P(|μ| < 0.2).
+
+**Pattern family.** The share of datasets that detect the pattern has a Beta(1 + detected, 1 + not detected)
+posterior; the score is 100 × P(share > 1/2).
+
+**Leave one dataset out.** The score is recomputed without each dataset in turn; the range [min, max] and the
+dataset whose removal moves it most (`score_pivot`) are stored with the score.
+
+| verdict | rule |
+|---|---|
+| Supported (or Supported (no effect)) | score ≥ 95, at least two datasets reproduce the claim on their own, and ≥ 80 without any single dataset |
+| Likely supported | score ≥ 80, not Supported |
+| Contradicted | score ≤ 5, ≤ 20 without any single dataset, and at least two datasets contradict the claim on their own (pattern family: > 1/2 of datasets contradict, with probability ≥ 0.95) |
+| Likely not | score ≤ 20, not Contradicted |
+| No effect | a directional effect claim with P(\|μ\| < 0.2) ≥ 0.80 |
+| Partly supported | pattern family, ≥ 2/3 of datasets in the claimed direction |
+| Inconclusive | anything else |
+| Untested | no informative test |
+
+So a single dataset can make a claim Likely supported or Likely not, never Supported or Contradicted, and a firm
+verdict must survive the loss of any one dataset. Store columns: `score`, `score_loo_min`, `score_loo_max`,
+`score_pivot`, `n_for`, `n_against`. Values (`SCORE` in `oktopy.rating`): prior_sd 1.0, tau_sd 0.5, supported
+0.95, likely 0.80, equiv 0.2.
+

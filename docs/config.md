@@ -74,6 +74,7 @@ file system all nodes can read; keep the project folder (config, claims, code) i
 | `enriched_sort` | datasets of sorted nuclei or cells, whose composition is not tissue composition |
 | `shared_banks`, `shared_bank_caveat` | datasets that may share donors (a caveat on the rating, not merged) |
 | `not_assessed` | what the rating does not assess, stated on every rating |
+| `scheme` | `"score"`: verdicts from the support score and its leave-one-dataset-out range (rules 3.0.0, `claims/RATING.md` section 7; adds "Likely supported" and "Likely not"). Default `"interval"` (section 3) |
 | `robustness` | `true` lets the method multiverse lower certainty: the robustness domain and the age-confounding flag (`claims/RATING.md` 2.1.0, section 4). Needs `results/multiverse/agreement.tsv`; default `false` (rules 2.0.0) |
 
 ### `[atlas]` (all optional)

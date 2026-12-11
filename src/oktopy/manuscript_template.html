@@ -9,7 +9,7 @@
 <style>
 /* oktopy reading page: white paper, serif text, colour only for data */
 :root{color-scheme:light;--paper:#fff;--ink:#16181d;--ink2:#4d535d;--muted:#80868f;--rule:#e6e6e3;--rule2:#f1f1ee;
---sup:#1f7a4d;--part:#c7881a;--none:#8a8f98;--contra:#b4302f;--untested:#cfd2d6;--link:#1d4f91;
+--sup:#1f7a4d;--likely:#86c19c;--unlikely:#e3a09d;--part:#c7881a;--none:#8a8f98;--contra:#b4302f;--untested:#cfd2d6;--link:#1d4f91;
 --serif:"Source Serif 4","Source Serif Pro",Charter,"Iowan Old Style",Georgia,serif;
 --sans:"IBM Plex Sans","Helvetica Neue",Arial,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
 *{box-sizing:border-box}
@@ -89,8 +89,8 @@ table.idx tr:hover td{background:#fafaf8}
 const DOC = /*__DOC__*/null;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const $ = s => document.querySelector(s);
-const VC = v => /^Supported/.test(v || "") ? "var(--sup)" : /Partly/.test(v || "") ? "var(--part)" : /Contradicted/.test(v || "") ? "var(--contra)" : !v || /Untested/.test(v) ? "var(--untested)" : "var(--none)";
-const VORDER = ["Supported", "Supported (no effect)", "Partly supported", "Inconclusive", "No effect", "Contradicted", "Untested"];
+const VC = v => /^Likely supported/.test(v || "") ? "var(--likely)" : /^Likely not/.test(v || "") ? "var(--unlikely)" : /^Supported/.test(v || "") ? "var(--sup)" : /Partly/.test(v || "") ? "var(--part)" : /Contradicted/.test(v || "") ? "var(--contra)" : !v || /Untested/.test(v) ? "var(--untested)" : "var(--none)";
+const VORDER = ["Supported", "Supported (no effect)", "Likely supported", "Partly supported", "Inconclusive", "No effect", "Likely not", "Contradicted", "Untested"];
 const OC = o => ({reproduced: "var(--sup)", direction_only: "var(--part)", not_reproduced: "var(--none)", contradicted: "var(--contra)"}[o] || "var(--untested)");
 const OL = {reproduced: "reproduced", direction_only: "same direction only", not_reproduced: "not reproduced", contradicted: "contradicted", not_testable: "not testable"};
 const CERT = ["High", "Moderate", "Low", "Very low"];

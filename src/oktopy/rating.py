@@ -31,6 +31,19 @@ Robustness (opt-in, `[rating] robustness = true`; rules 2.1.1): the method multi
 Gains (a method reproducing what the primary does not) never raise anything; camera is never counted.
 Without the switch the rules are those of 2.0.0 and every row records 2.0.0.
 
+Support score (opt-in, `[rating] scheme = "score"`; rules 3.0.0): the verdict comes from a support score instead of
+whether the pooled interval excludes zero, so that no single dataset decides it:
+  effect   a Bayesian random-effects model of the datasets' standardised effects (prior mu ~ N(0, 1), tau ~ half-normal
+           0.5, on a grid) gives the probability that the effect goes the claimed way (no-difference claims: that
+           |mu| < 0.2; claims without a direction: that |mu| >= 0.2). score = 100 x that probability.
+  pattern  the probability that the claim is detected in most datasets: P(rate > 0.5) under Beta(1 + detected,
+           1 + not detected).
+  Each score is recomputed leaving out each dataset in turn. Supported: score >= 95, at least two datasets that
+  reproduce the claim on their own, and >= 80 whichever single dataset is left out; Contradicted: the mirror (<= 5, at
+  most 20 without any one dataset, at least two datasets that contradict it on their own). Likely supported: score >= 80 otherwise; Likely not: <= 20; No effect (directional claims):
+  P(|mu| < 0.2) >= 0.8; else Inconclusive. Certainty is assessed as before. Single-dataset evidence is never more
+  than "Likely".
+
 Usage: oktopy rating [--db claim_store.sqlite] [--out folder]
      (defaults: the configured store and claims/store/; the release builder re-rates a public store with --db/--out)
 """
@@ -53,6 +66,73 @@ THRESH = dict(equiv=0.2, trivial=0.2, important=0.5, large=0.8, i2_serious=0.5, 
               conc_very=0.6, donors_ois=200, donors_min=30, weight_major=0.5, detect_supported=2 / 3, confound_r=0.5,
               defining_r=0.9)
 LEVELS = ["Very low", "Low", "Moderate", "High"]
+# support score ([rating] scheme = "score", rules SCORE_VERSION; off: the interval rules above decide the verdict)
+SCHEME = str(cfg.RATING.get("scheme", "interval"))
+SCORE_VERSION = "3.0.0"
+SCORE = dict(prior_sd=1.0, tau_sd=0.5, supported=0.95, likely=0.80, equiv=0.2)
+MU_GRID, TAU_GRID = np.linspace(-4, 4, 801), np.linspace(0, 2.5, 126)
+LOG_PRIOR = (stats.norm.logpdf(MU_GRID, 0, SCORE["prior_sd"])[:, None]
+             + stats.halfnorm.logpdf(TAU_GRID, scale=SCORE["tau_sd"])[None, :])
+
+
+def score_prob(d, se, kind="dir"):
+    """Posterior probability from a random-effects model of oriented standardised effects d (positive = as claimed)
+    with standard errors se: kind "dir" P(mu > 0), "null" P(|mu| < equiv), "any" P(|mu| >= equiv)."""
+    d, se = np.asarray(d, float), np.asarray(se, float)
+    v = se[None, None, :] ** 2 + TAU_GRID[None, :, None] ** 2
+    ll = -0.5 * ((d[None, None, :] - MU_GRID[:, None, None]) ** 2 / v + np.log(v)).sum(-1) + LOG_PRIOR
+    pm = np.exp(ll - ll.max()).sum(1)
+    pm /= pm.sum()
+    if kind == "null":
+        return float(pm[np.abs(MU_GRID) < SCORE["equiv"]].sum())
+    if kind == "any":
+        return float(pm[np.abs(MU_GRID) >= SCORE["equiv"]].sum())
+    return float(pm[MU_GRID > 0].sum())
+
+
+def beta_prob(hits, n):
+    """P(rate > 0.5) for `hits` of `n` datasets under a Beta(1, 1) prior."""
+    return float(stats.beta.sf(0.5, 1 + hits, 1 + n - hits))
+
+
+def score_verdict(out, inf, family, expected, null, d=None, se=None):
+    """Rules 3.0.0: verdict from the support score and its leave-one-dataset-out range (see the module docstring)."""
+    ds = list(inf.dataset) if family != "effect" else list(d.index.map(inf.dataset))
+    if family == "effect":
+        kind = "null" if null else "dir" if expected != 0 else "any"
+        dv, sv = d.values, se.values
+        f = lambda keep: score_prob(dv[keep], sv[keep], kind)
+        n = len(dv)
+    else:
+        hit = inf.outcome.eq("reproduced").values
+        f = lambda keep: beta_prob(int(hit[keep].sum()), int(keep.sum()))
+        n = len(hit)
+    n_for, against = int(inf.outcome.eq("reproduced").sum()), int(inf.outcome.eq("contradicted").sum())
+    allk = np.ones(n, bool)
+    P = f(allk)
+    loo = [f(np.r_[allk[:i], False, allk[i + 1:]]) for i in range(n)] if n >= 2 else []
+    lo, hi = (min(loo), max(loo)) if loo else (P, P)
+    out.update(score=round(100 * P, 1), score_loo_min=round(100 * lo, 1), score_loo_max=round(100 * hi, 1),
+               score_pivot=(ds[int(np.argmin(loo))] if P >= .5 else ds[int(np.argmax(loo))]) if loo else "",
+               n_for=n_for, n_against=against)
+    S, L = SCORE["supported"], SCORE["likely"]
+    if P >= S and n_for >= 2 and lo >= L:
+        v = "Supported (no effect)" if null else "Supported"
+    elif P >= L:
+        v = "Likely supported"
+    elif family == "pattern" and not null and against >= 2 and beta_prob(against, n) >= S:
+        v = "Contradicted"
+    elif family == "effect" and P <= 1 - S and hi <= 1 - L and against >= 2:
+        v = "Contradicted"
+    elif P <= 1 - L:
+        v = "Likely not"
+    elif family == "effect" and kind == "dir" and score_prob(d.values, se.values, "null") >= L:
+        v = "No effect"
+    elif family == "pattern" and float((inf.zo > 0).mean()) >= THRESH["detect_supported"]:
+        v = "Partly supported"
+    else:
+        v = "Inconclusive"
+    out["verdict"] = v
 # project facts ([rating] and [claims] of the config file)
 EFFECT_T = set(cfg.RATING.get("effect_templates", []))
 PATTERN_T = set(cfg.RATING.get("pattern_templates", []))
@@ -262,6 +342,8 @@ def rate_claim(c, t, cohort_of, cov):
                 "No effect" if -THRESH["equiv"] < lo and hi < THRESH["equiv"] else "Inconclusive"
         weights = inf.weight.fillna(0)
         pi_cross = m["pi_lo"] < 0 < m["pi_hi"] if np.isfinite(m["pi_lo"]) else False
+        if SCHEME == "score":
+            score_verdict(out, inf, family, expected, c.null_claim in (1, True, "True", "1"), ok.d, ok.se_d)
     else:
         w = np.sqrt(inf.n_case.fillna(1).clip(lower=1) + inf.n_ref.fillna(0))
         zc = float((w * inf.zo).sum() / np.sqrt((w ** 2).sum()))
@@ -283,6 +365,8 @@ def rate_claim(c, t, cohort_of, cov):
         weights = w / w.sum()
         inf["weight"] = weights
         pi_cross = False
+        if SCHEME == "score":
+            score_verdict(out, inf, family, expected, c.null_claim in (1, True, "True", "1"))
     conc = float((inf.zo > 0).mean()) if expected != 0 else np.nan  # share in the claimed direction (reported)
     out["concordance"] = conc
     # agreement among datasets is judged against the pooled direction, not the claimed one: a contradicted claim
@@ -320,7 +404,7 @@ def rate_claim(c, t, cohort_of, cov):
                            + (", prediction interval crosses 0" if pi_cross else ""))
     elif family == "pattern" and len(inf) >= 2:
         detect = float(inf.outcome.eq("reproduced").mean())
-        if detect < .5 and out["verdict"].startswith(("Supported", "Partly")):
+        if detect < .5 and out["verdict"].startswith(("Supported", "Partly", "Likely supported")):
             out["inconsistency"] = -1
             reasons.append(f"inconsistency: detected in {detect:.0%} of datasets")
     # ---- indirectness
@@ -436,7 +520,8 @@ def main():
     rt["rating"] = rt.verdict + ", " + rt.certainty.str.lower() + " certainty"
     # the rules a project's rows record: 2.2.0 with subpopulation tests (their transferred-label flag), 2.1.1 with the
     # robustness domain, else 2.0.0 (the rules without either switch)
-    rt["rating_version"] = RATING_VERSION if STATES else "2.1.1" if ROBUSTNESS else "2.0.0"
+    rt["rating_version"] = SCORE_VERSION if SCHEME == "score" else RATING_VERSION if STATES else "2.1.1" if ROBUSTNESS \
+        else "2.0.0"
     OUT.mkdir(parents=True, exist_ok=True)
     rt.round(4).to_csv(OUT / "claim_rating.tsv", sep="\t", index=False)
     (pd.concat(per_test).round(4) if per_test else pd.DataFrame(columns=["claim_id", "dataset"])).to_csv(

@@ -383,7 +383,7 @@ TOOLS = {
                       {"query": S_STR, "cell_type": {**S_STR, "description": f"e.g. {EX['cell_types']}"},
                        "region": {**S_STR, "description": f"e.g. {EX['regions']}"}, "gene": S_STR,
                        "paper": {**S_STR, "description": f"paper id, e.g. {EX['paper']}; this-study for findings"},
-                       "verdict": {**S_STR, "description": "Supported, Partly supported, Inconclusive, No effect, "
+                       "verdict": {**S_STR, "description": "Supported, Likely supported, Partly supported, Inconclusive, No effect, Likely not, "
                                    "Contradicted, Untested"},
                        "origin": {**S_STR, "description": "published or finding"}, "theme": S_STR, "limit": S_INT},
                       []),

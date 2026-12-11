@@ -20,6 +20,7 @@ CERT = ["High", "Moderate", "Low", "Very low"]
 VERDICTS = ["supported", "partly supported", "contested", "inconclusive", "contradicted", "not yet tested"]
 # member verdict -> (for, against, unsettled) for a supporting member; an opposing member swaps for and against
 WEIGHTS = {"Supported": (1, 0, 0), "Supported (no effect)": (1, 0, 0), "Partly supported": (0.5, 0, 0.5),
+           "Likely supported": (0.75, 0, 0.25), "Likely not": (0, 0.75, 0.25),
            "Inconclusive": (0, 0, 1), "No effect": (0, 1, 0), "Contradicted": (0, 1, 0)}
 FIELD_KEYS = ("claims", "papers", "datasets", "statements", "tested", "supported")
 STATEMENT_KEYS = ("members", "supporting", "opposing", "papers", "tested", "datasets", "tests")

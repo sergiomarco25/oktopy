@@ -9,7 +9,7 @@
 <style>
 :root{color-scheme:light;--bg:#ffffff;--panel:#ffffff;--ink:#16181d;--ink2:#4a505a;--muted:#7d838c;--line:#e4e4e0;--grid:#f0f0ec;
 --accent:#1d4f91;--accent-soft:#eef3f9;--neg:#2b5c9e;--mid:#f1f1ee;--pos:#b4302f;--brain:#f2f2ef;--brain2:#e7e7e3;
---good:#1f7a4d;--g-know:#2b5c9e;--g-bio:#c2571a;--g-src:#1f7a4d;--good-soft:#9cc9ad;--warn:#c7881a;--none:#8f949c;--crit:#b4302f;--untested:#dcdee1;
+--good:#1f7a4d;--g-know:#2b5c9e;--g-bio:#c2571a;--g-src:#1f7a4d;--good-soft:#9cc9ad;--likely:#86c19c;--unlikely:#e3a09d;--warn:#c7881a;--none:#8f949c;--crit:#b4302f;--untested:#dcdee1;
 --serif:"Source Serif 4","Source Serif Pro",Charter,"Iowan Old Style",Georgia,serif;--sans:"IBM Plex Sans","Helvetica Neue",Arial,sans-serif;
 --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
 *{box-sizing:border-box}
@@ -56,6 +56,9 @@ select,input.f{padding:5px 8px;border:1px solid var(--line);border-radius:2px;ba
 .ccard .n{font-weight:600}
 .legend{display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:12px;color:var(--ink2);margin:6px 0}
 .umleg .legend{font-size:inherit}
+.scorebox{display:flex;gap:18px;align-items:flex-start;margin:6px 0 14px;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.scorenum{font:600 40px/1 var(--serif);min-width:92px}.scorenum small{font:400 13px var(--sans);color:var(--muted);margin-left:2px}
+.scorebox .sub{max-width:640px}
 .gheat text{font-family:var(--sans)}.gheat a:hover text{fill:var(--accent)}
 .gchips{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-end}
 .gchip{display:inline-flex;flex-direction:column;gap:2px;font-style:italic;color:var(--ink);min-width:44px}.gchip:hover{text-decoration:none;color:var(--accent)}
@@ -292,9 +295,9 @@ function divColor(v, max) { if (v == null || isNaN(v)) return css("--untested");
 function signColor(v) { return v < 0 ? css("--neg") : css("--pos"); }
 const tip = (title, rows) => `<b>${esc(title)}</b>` + (rows || []).filter(Boolean).map(r => `<br>${r}`).join("");
 const attr = (t, h) => (t ? ` data-tip="${esc(t)}"` : "") + (h ? ` data-href="${esc(h)}"` : "");
-const VORDER = ["Supported", "Supported (no effect)", "Partly supported", "No effect", "Inconclusive", "Contradicted", "Untested"];
+const VORDER = ["Supported", "Supported (no effect)", "Likely supported", "Partly supported", "No effect", "Inconclusive", "Likely not", "Contradicted", "Untested"];
 const CORDER = ["High", "Moderate", "Low", "Very low"];
-const VCOL = v => /^Supported/.test(v) ? "var(--good)" : /Partly/.test(v) ? "var(--warn)" : /Contradicted/.test(v) ? "var(--crit)" : /Untested/.test(v) || !v ? "var(--untested)" : "var(--none)";
+const VCOL = v => /^Likely supported/.test(v) ? "var(--likely)" : /^Likely not/.test(v) ? "var(--unlikely)" : /^Supported/.test(v) ? "var(--good)" : /Partly/.test(v) ? "var(--warn)" : /Contradicted/.test(v) ? "var(--crit)" : /Untested/.test(v) || !v ? "var(--untested)" : "var(--none)";
 const certDots = c => { const n = 4 - Math.max(0, CORDER.indexOf(c)); return `<span class="cdots" title="${esc(c || "")} certainty">${[0, 1, 2, 3].map(i => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</span>`; };
 const tierOf = c => `${c.verdict || "Untested"} · ${(c.certainty || "Very low").toLowerCase()}`;
 const ratingBadge = c => `<span class="badge" style="white-space:nowrap"><i style="background:${VCOL(c.verdict)}"></i>${esc(c.verdict || "Untested")}</span> ${certDots(c.certainty || "Very low")}`;
@@ -650,8 +653,8 @@ const MS = D.manuscripts || {};
 const HAS_MS = Object.keys(MS).length > 0;
 const paperHref = (p, claim) => MS[p] ? `#paper/${enc(p)}${claim ? "/" + enc(claim) : ""}` : D.papers_href ? `${D.papers_href.replace(/index\.html$/, "")}${enc(p)}.html${claim ? "#" + enc(claim) : ""}` : "";
 const PAPERS_HREF = HAS_MS ? "#papers" : D.papers_href || "";
-const MVC = v => /^Supported/.test(v || "") ? "var(--good)" : /Partly/.test(v || "") ? "var(--warn)" : /Contradicted/.test(v || "") ? "var(--crit)" : !v || /Untested/.test(v) ? "var(--untested)" : "var(--none)";
-const MVORDER = ["Supported", "Supported (no effect)", "Partly supported", "Inconclusive", "No effect", "Contradicted", "Untested"];
+const MVC = v => /^Likely supported/.test(v || "") ? "var(--likely)" : /^Likely not/.test(v || "") ? "var(--unlikely)" : /^Supported/.test(v || "") ? "var(--good)" : /Partly/.test(v || "") ? "var(--warn)" : /Contradicted/.test(v || "") ? "var(--crit)" : !v || /Untested/.test(v) ? "var(--untested)" : "var(--none)";
+const MVORDER = ["Supported", "Supported (no effect)", "Likely supported", "Partly supported", "Inconclusive", "No effect", "Likely not", "Contradicted", "Untested"];
 const MOC = o => ({reproduced: "var(--good)", direction_only: "var(--warn)", not_reproduced: "var(--none)", contradicted: "var(--crit)"}[o] || "var(--untested)");
 const MOL = {reproduced: "reproduced", direction_only: "same direction only", not_reproduced: "not reproduced", contradicted: "contradicted", not_testable: "not testable"};
 const MCERT = ["High", "Moderate", "Low", "Very low"];
@@ -962,8 +965,8 @@ function themeSegs(t) {
 }
 const RSEG = [["Supported, high or moderate certainty", c => /^Supported/.test(c.verdict) && ["High", "Moderate"].includes(c.certainty), "var(--good)"],
   ["Supported, low or very low certainty", c => /^Supported/.test(c.verdict) && !["High", "Moderate"].includes(c.certainty), "var(--good-soft)"],
-  ["Partly supported", c => c.verdict === "Partly supported", "var(--warn)"], ["Inconclusive or no effect", c => ["Inconclusive", "No effect"].includes(c.verdict), "var(--none)"],
-  ["Contradicted", c => c.verdict === "Contradicted", "var(--crit)"], ["Untested", c => !c.verdict || c.verdict === "Untested", "var(--untested)"]];
+  ["Likely supported", c => c.verdict === "Likely supported", "var(--likely)"], ["Partly supported", c => c.verdict === "Partly supported", "var(--warn)"], ["Inconclusive or no effect", c => ["Inconclusive", "No effect"].includes(c.verdict), "var(--none)"],
+  ["Likely not", c => c.verdict === "Likely not", "var(--unlikely)"], ["Contradicted", c => c.verdict === "Contradicted", "var(--crit)"], ["Untested", c => !c.verdict || c.verdict === "Untested", "var(--untested)"]];
 const rsegs = list => RSEG.map(([l, f, col]) => ({n: list.filter(f).length, color: css(col.slice(4, -1)), label: l}));
 function secLiterature() {
   const themes = [...new Set(D.claims.flatMap(c => split(c.themes)))];
@@ -1338,13 +1341,27 @@ const DOMAINS = [["rob", "Risk of bias", "sorted nuclei, cell-level statistics, 
   ["indirectness", "Indirectness", "tested where and how the claim says?"], ["imprecision", "Imprecision", "enough donors, narrow interval?"],
   ["dependence", "Dependence", "evidence independent of the claimants?"], ["robustness", "Robustness", "do other calibrated methods reproduce it?"],
   ["upgrade", "Upgrades", "large effect, gradient, triangulation"]];
+// support score ([rating] scheme = "score", rules 3.0.0): the probability the claim holds, and its leave-one-out range
+function scoreBlock(c) {
+  if (c.score == null || c.score === "") return "";
+  const S = +c.score, lo = +c.score_loo_min, hi = +c.score_loo_max, W = 300, x = v => 6 + (W - 12) * v / 100;
+  const band = (a, b, col) => `<rect x="${x(a)}" y="10" width="${x(b) - x(a)}" height="8" fill="${col}"/>`;
+  const svg = `<svg width="${W}" height="40" role="img" aria-label="support score ${Math.round(S)}">${band(0, 5, "var(--crit)")}${band(5, 20, "var(--unlikely)")}${band(20, 80, "var(--untested)")}${band(80, 95, "var(--likely)")}${band(95, 100, "var(--good)")}
+    ${isFinite(lo) && isFinite(hi) && hi > lo ? `<rect x="${x(lo)}" y="6" width="${Math.max(1, x(hi) - x(lo))}" height="16" fill="none" stroke="var(--ink)" stroke-dasharray="2 2"/>` : ""}
+    <path d="M${x(S)} 4 l5 -4 h-10z" transform="translate(0 2)" fill="var(--ink)"/><line x1="${x(S)}" x2="${x(S)}" y1="6" y2="22" stroke="var(--ink)" stroke-width="2"/>
+    ${[0, 5, 20, 80, 95, 100].map(v => `<text x="${x(v)}" y="34" font-size="9.5" text-anchor="middle" fill="var(--muted)">${v}</text>`).join("")}</svg>`;
+  const what = c.null_claim == 1 || c.null_claim === "True" ? "that there is no meaningful difference, as the claim says" : "that the effect goes the way the claim says";
+  return `<div class="scorebox"><div class="scorenum">${Math.round(S)}<small>/100</small></div><div>${svg}
+  <div class="sub">Support score: the probability, pooling every dataset's test, ${what}. ${isFinite(lo) && hi > lo ? `Leaving out any one dataset it stays between ${Math.round(lo)} and ${Math.round(hi)}${c.score_pivot ? ` (most sensitive to ${esc(c.score_pivot)})` : ""}. ` : "One dataset only. "}${c.n_for} dataset${c.n_for == 1 ? "" : "s"} reproduce it, ${c.n_against} go${c.n_against == 1 ? "es" : ""} against it.
+  Supported: ≥ 95 with at least two datasets and ≥ 80 whichever dataset is left out; likely: ≥ 80; contradicted and likely not: the mirror. One dataset alone never decides a verdict.</div></div></div>`;
+}
 function ratingPanel(c) {
   if (!c.verdict) return "";
   const reasons = split((c.reasons || "").replace(/; /g, ";"));
   const why = key => reasons.filter(r => r.toLowerCase().startsWith(key === "rob" ? "risk of bias" : key === "upgrade" ? "upgrade" : key)).map(r => r.replace(/^[^:]+: /, "")).join("; ");
   const eff = c.family === "effect" && c.est != null ? `pooled effect ${f2(c.est)} (95% CI ${f2(c.lo)} to ${f2(c.hi)}), approx. standardised mean difference, positive = as claimed; I² ${pct(c.i2 || 0, 1)}%` :
     c.family === "pattern" ? `detected in ${pct(c.detect || 0, 1)}% of datasets; combined z ${f2(c.z_comb)}` : "no informative test";
-  return `<section class="card"><div class="sechead"><div><h2>Rating</h2><p>${ratingBadge(c)} <b>${esc(c.verdict)}</b>, ${esc((c.certainty || "").toLowerCase())} certainty · ${esc(eff)}</p></div></div>
+  return `<section class="card"><div class="sechead"><div><h2>Rating</h2><p>${ratingBadge(c)} <b>${esc(c.verdict)}</b>, ${esc((c.certainty || "").toLowerCase())} certainty · ${esc(eff)}</p></div></div>${scoreBlock(c)}
   <table><thead><tr><th>Domain</th><th>Effect on certainty</th><th>Reason</th></tr></thead><tbody>
   <tr><td>Starting level</td><td><b>${esc(c.start || "Very low")}</b></td><td class="sub">${c.k_cohorts || 0} independent cohorts with an informative donor-level test (≥ 3 high, 2 moderate, 1 low, none very low)</td></tr>
   ${DOMAINS.filter(([k]) => k !== "robustness" || c.robustness !== undefined).map(([k, n, q]) => { const v = +c[k] || 0; return `<tr><td>${n}<div class="sub">${q}</div></td><td>${v === 0 ? "none" : v > 0 ? `<b style="color:var(--good)">+${v}</b>` : `<b style="color:var(--crit)">${v}</b>`}</td><td class="sub">${esc(why(k) || (v === 0 ? (k === "upgrade" ? "none applied" : "no serious concern") : ""))}</td></tr>`; }).join("")}
@@ -1834,8 +1851,8 @@ function g3Ranked(fn, keep = 8) {  // categories by claim count, largest first; 
 }
 const G3_SCHEMES = {
   type: {name: "Record type", of: n => n.type, cats: () => G3_TYPES.map(t => [t, KG_TYPE[t]])},
-  verdict: {name: "Claim verdict", of: n => n.type !== "claim" ? null : /^Supported/.test(n.verdict) ? "s" : /Partly/.test(n.verdict) ? "p" : /Contradicted/.test(n.verdict) ? "c" : /Untested/.test(n.verdict) || !n.verdict ? "u" : "i",
-    cats: () => [["s", "Supported"], ["p", "Partly supported"], ["i", "Inconclusive / no effect"], ["c", "Contradicted"], ["u", "Untested"]],
+  verdict: {name: "Claim verdict", of: n => n.type !== "claim" ? null : /^Supported/.test(n.verdict) ? "s" : /Partly|Likely supported/.test(n.verdict) ? "p" : /Contradicted/.test(n.verdict) ? "c" : /Untested/.test(n.verdict) || !n.verdict ? "u" : "i",
+    cats: () => [["s", "Supported"], ["p", "Likely or partly supported"], ["i", "Inconclusive / no effect"], ["c", "Contradicted"], ["u", "Untested"]],
     col: k => ({s: g3v("--good"), p: g3v("--warn"), i: g3v("--none"), c: g3v("--crit"), u: g3v("--untested")})[k]},
   certainty: {name: "Certainty of the rating", of: n => n.type !== "claim" ? null : /Untested/.test(n.verdict) ? "u" : {High: "h", Moderate: "m", Low: "l", "Very low": "v"}[n.certainty] || "v",
     cats: () => [["h", "High"], ["m", "Moderate"], ["l", "Low"], ["v", "Very low"], ["u", "Untested"]],
