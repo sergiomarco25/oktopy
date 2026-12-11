@@ -11,7 +11,8 @@
   correlation, ranking of a gene between cell classes, co-expression against independence, state existence within one
   group, and a donor-level composition classifier. Rows of one claim are parts that must all hold (the weakest is
   reported); z is oriented to the claim; donors are the unit; each design draws from its own random stream. Claims
-  listed for a dataset are tested there whatever their context's status. Without the switch nothing changes.
+  listed for a dataset are tested there whatever their context's status. A design's standardised effect carries a standard error no narrower than
+  its own test implies (|d|/|z|), so the rating's interval agrees with the test with few donors. Without the switch nothing changes.
 - `retest.state_existence_test` takes optional `cells` and `rng` (defaults unchanged).
 - Rating: a claim without an up/down direction whose informative tests are all curated designs is judged in the
   direction its designs test (their z is oriented to the claim); other claims are rated as before.
