@@ -33,6 +33,8 @@ for a continuous association and its label), and [tests] in config/project.toml:
                  claim_dataset_species table and the group comparisons (oktopy.groups), never to the rating
   states         true: claims about subpopulations are tested on state labels (oktopy.states, config/states.toml,
                  claims/state_claims.tsv); default false
+  designs        true: claims listed in claims/design_tests.tsv are tested by the curated design named there
+                 (oktopy.designs), before any other test; default false
 Two curated tables switch on tests for single claims (absent: no such tests):
   claims/state_labels.tsv  claims about the share of author-defined states (supertypes, subclusters), tested on the
                            authors' labels in the datasets that carry them (`label_composition_test`)
@@ -71,6 +73,9 @@ PER_CLASS = bool(TESTS.get("signatures_per_class", False))
 # [tests] states = true: claims about subpopulations (states, config/states.toml) are tested on state labels
 # (oktopy.states: share of the group, expression within the state, state against state). Off by default.
 STATES_ON = bool(TESTS.get("states", False))
+# [tests] designs = true: claims listed in claims/design_tests.tsv are tested by the curated design named there
+# (oktopy.designs: spatial niches and neighbourhoods, pseudotime, paths between states, ...). Off by default.
+DESIGNS_ON = bool(TESTS.get("designs", False))
 STAGE_CONTRAST = str(STAGE.get("contrast", "stage"))
 STAGE_LABEL = str(STAGE.get("label", "stage"))
 N_PERM = 2000
@@ -502,11 +507,14 @@ def class_specificity(dataset):
     return pd.read_csv(f, sep="\t", index_col=0) if f.exists() else None
 
 
-def state_existence_test(dataset, regions, classes, genes, max_genes=50):
+def state_existence_test(dataset, regions, classes, genes, max_genes=50, cells=None, rng=None):
     """Do the state's markers co-vary within the cell class beyond random genes matched for mean expression AND
     specificity to the parent class, after removing each gene's dependence on nuclear library size? And do the
-    high-scoring nuclei come from many donors? (Depth and lineage genes alone cannot make a state pass.)"""
-    b = class_cells(dataset, tuple(regions), tuple(classes))
+    high-scoring nuclei come from many donors? (Depth and lineage genes alone cannot make a state pass.)
+    `cells`: log-normalised cells to use instead of class_cells (oktopy.designs passes one group's cells); `rng`: a
+    random stream instead of the shared one (so such a test does not shift the draws of the tests after it)."""
+    rng = RNG if rng is None else rng
+    b = class_cells(dataset, tuple(regions), tuple(classes)) if cells is None else cells
     if b is None:
         return None
     X = b.X.tocsc() if hasattr(b.X, "tocsc") else b.X
@@ -541,7 +549,7 @@ def state_existence_test(dataset, regions, classes, genes, max_genes=50):
     ok = det >= 0.01
     pools = {k: np.where((key == k) & ok)[0] for k in np.unique(key)}
     obs_c = coherence(gi)
-    null = np.array([coherence([int(RNG.choice(pools[key[i]])) if len(pools[key[i]]) else i for i in gi])
+    null = np.array([coherence([int(rng.choice(pools[key[i]])) if len(pools[key[i]]) else i for i in gi])
                      for _ in range(N_RANDOM_SETS)])
     z = (obs_c - null.mean()) / null.std(ddof=1)
     p = (np.sum(null >= obs_c) + 1) / (len(null) + 1)
@@ -550,7 +558,7 @@ def state_existence_test(dataset, regions, classes, genes, max_genes=50):
     # discreteness: share of nuclei above the 99th percentile of scores from random matched sets (expected 1%)
     null_scores = []
     for _ in range(20):
-        Rn = resid([int(RNG.choice(pools[key[i]])) if len(pools[key[i]]) else i for i in gi])
+        Rn = resid([int(rng.choice(pools[key[i]])) if len(pools[key[i]]) else i for i in gi])
         null_scores.append((Rn / (Rn.std(0) + 1e-9)).mean(1))
     thr = np.quantile(np.concatenate(null_scores), 0.99)
     tail_ratio = float((score > thr).mean() / 0.01)
@@ -731,6 +739,11 @@ def test_claim(ctx, dataset, sigs, claim=None):
 
 
 def _test_claim(ctx, dataset, sigs, claim=None):
+    if DESIGNS_ON:  # [tests] designs: claims listed in claims/design_tests.tsv for this dataset (oktopy.designs)
+        from oktopy import designs
+        res = designs.design_test(ctx, dataset, sigs)
+        if res is not None:
+            return res
     regions = [r for r in str(ctx.regions).split(";") if r]
     classes = [c for c in str(ctx.cell_classes).split(";") if c]
     exp = sign_of(ctx.direction)
@@ -916,10 +929,14 @@ def run(mode, ds, part="all", out_dir=None):
         ctx[~ctx.test_template.eq("genetic_enrichment")] if part == "nogwas" else ctx
     claims_all = pd.DataFrame(yaml.safe_load((ROOT / "claims" / "claims.yaml").read_text())).set_index("id")
     todo = ctx[ctx.dataset.eq(ds)] if mode == "internal" else ctx[~ctx.dataset.eq(ds)]
+    designed = set()
+    if DESIGNS_ON:  # claims with a curated design here are tested whatever their context's status
+        from oktopy import designs
+        designed = designs.claims_for(ds)
     if mode in ("cross", "species"):  # retarget regions to this dataset; skip claims that are not testable anywhere
         have = set(pd.read_csv(H / f"{ds}_donors.tsv", sep="\t").region.astype(str))
         # a claim whose own dataset is not harmonised here ("no dataset") is still tested in every other dataset
-        todo = todo[todo.status.isin(["ok", "no dataset"])].assign(status="ok")
+        todo = todo[todo.status.isin(["ok", "no dataset"]) | todo.claim_id.isin(designed)].assign(status="ok")
         reg = todo.claim_id.map(lambda i: target_regions(
             claims_all.region.get(i) if isinstance(claims_all.region.get(i), list) else [claims_all.region.get(i)], have))
         todo["regions"], todo["region_match"] = reg.str[0].str.join(";"), reg.str[1]
@@ -931,7 +948,7 @@ def run(mode, ds, part="all", out_dir=None):
         return _run_species(todo, ds, sig, claims_all, other_species, out_dir, csp, dataset_species(ds))
     rows = []
     for c in todo.itertuples():
-        if c.status != "ok":
+        if c.status != "ok" and c.claim_id not in designed:
             rows.append({"claim_id": c.claim_id, "dataset": ds, "outcome": "not_testable", "note": c.status})
             continue
         if c.claim_id in other_species:  # [tests] match_species: not tested (test_claim not called, no draws)

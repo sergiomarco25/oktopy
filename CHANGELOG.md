@@ -2,6 +2,21 @@
 
 ## Unreleased (0.7.0)
 
+- Curated test designs (`oktopy.designs`, opt-in with `[tests] designs = true` and `claims/design_tests.tsv`): tests
+  for claims whose design the templates do not cover - shares of the authors' spatial niches (donors; grades of
+  sections compared with a donor-respecting permutation), niche-composition distances, neighbour enrichment in
+  spatial sections (k nearest neighbours against random labels or the section's other cells), association with a
+  per-section pathology measure, trends and order along the authors' pseudotime of spatial units, order of states and
+  gene trends / gene-set timing along a diffusion pseudotime between labelled states, donor- and cell-level gene-gene
+  correlation, ranking of a gene between cell classes, co-expression against independence, state existence within one
+  group, and a donor-level composition classifier. Rows of one claim are parts that must all hold (the weakest is
+  reported); z is oriented to the claim; donors are the unit; each design draws from its own random stream. Claims
+  listed for a dataset are tested there whatever their context's status. A design's standardised effect carries a standard error no narrower than
+  its own test implies (|d|/|z|), so the rating's interval agrees with the test with few donors. Without the switch nothing changes.
+- `retest.state_existence_test` takes optional `cells` and `rng` (defaults unchanged).
+- Rating: a claim without an up/down direction whose informative tests are all curated designs is judged in the
+  direction its designs test (their z is oriented to the claim); other claims are rated as before.
+
 - Annotated papers (`oktopy manuscripts`, docs/manuscripts.md): each paper's text with every sentence a claim was
   taken from highlighted in the colour of the claim's rating, a note beside it (verdict, certainty, one square per
   dataset test, the result per species or model, its consensus statements, a link to the atlas), related sentences
