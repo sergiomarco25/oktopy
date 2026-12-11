@@ -6,7 +6,7 @@ was taken from highlighted, coloured by how the claim fared when re-tested, and 
 ```
 oktopy manuscripts --fetch          # licences (Europe PMC) and the openly licensed full texts -> <work>/raw/manuscripts/
 oktopy manuscripts                  # reports/papers/<paper>.html and reports/papers/index.html
-oktopy atlas                        # the atlas links to the papers when reports/papers/ exists
+oktopy atlas                        # the page carries the papers (#papers) when raw/manuscripts/ exists
 oktopy manuscripts --public --db RELEASE_STORE --out docs/papers   # for a public release, before the public atlas
 ```
 
@@ -37,3 +37,11 @@ The claim's quote is searched among the paper's sentences after normalising case
 not found exactly, the sentence holding at least 75 % of the quote's words is used. When the quote occurs more than
 once, the occurrence in the section the claim's location names (abstract, results, discussion, figure legend) is the
 main one. In the lung fibrosis project 291 of the 292 claims of the nine openly licensed papers were placed.
+
+## Inside the page
+
+With `raw/manuscripts/index.tsv` present, `oktopy atlas` builds the same reading view into the page itself:
+`#papers` lists the papers, `#paper/<id>` shows one and `#paper/<id>/<claim>` scrolls to a claim's sentence. Claim
+pages link there. The public page carries only the papers not listed in `[release] private_papers`, and full text only
+where the licence allows adapted copies, as for the standalone pages.
+

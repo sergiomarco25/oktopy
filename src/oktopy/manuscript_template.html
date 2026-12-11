@@ -79,7 +79,7 @@ table.idx tr:hover td{background:#fafaf8}
 </style>
 </head>
 <body>
-<div class="top"><div class="in"><b id="field"></b><span id="crumb"></span><span class="sp"><a id="toatlas">Atlas</a> · <a href="index.html">All papers</a></span></div></div>
+<div class="top"><div class="in"><b id="field"></b><span id="crumb"></span><span class="sp"><a id="toatlas">Main page</a> · <a href="index.html">All papers</a></span></div></div>
 <div class="wrap" id="main"></div>
 <div class="minimap" id="mini"></div>
 <script>
@@ -93,7 +93,7 @@ const OL = {reproduced: "reproduced", direction_only: "same direction only", not
 const CERT = ["High", "Moderate", "Low", "Very low"];
 const dots = c => { const n = 4 - Math.max(0, CERT.indexOf(c || "Very low")); return `<span class="dots" title="${esc(c || "Very low")} certainty">${[0, 1, 2, 3].map(i => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</span>`; };
 const atlas = h => `${DOC.atlas}#${h}`;
-$("#field").textContent = DOC.field || "Claim atlas";
+$("#field").textContent = DOC.field || "Claims";
 $("#toatlas").href = DOC.atlas;
 const species = s => /mus musculus|mouse/i.test(s || "") ? "mouse" : "human";
 
@@ -122,7 +122,7 @@ function card(c) {
     <div class="grp">${own.length ? `reproduced in ${rep} of ${own.length} datasets tested` : "no test in the claim's species"}${other.length ? ` · ${other.length} tests in the other species (context)` : ""}</div>${groupLine(c)}` :
     `<div class="grp">Not testable in the harmonised datasets.</div>`}
     <div class="more">${c.reasons ? esc(c.reasons) : ""}</div>
-    <div class="go"><a href="${atlas("claim/" + encodeURIComponent(c.id))}" onclick="event.stopPropagation()">Evidence in the atlas →</a>${c.statements.map(s => `<a href="${atlas("statement/" + encodeURIComponent(s.id))}" onclick="event.stopPropagation()" title="${esc(s.t)}">${esc(s.id)} · ${esc(s.v || "")}</a>`).join("")}</div></div>`;
+    <div class="go"><a href="${atlas("claim/" + encodeURIComponent(c.id))}" onclick="event.stopPropagation()">Evidence across datasets →</a>${c.statements.map(s => `<a href="${atlas("statement/" + encodeURIComponent(s.id))}" onclick="event.stopPropagation()" title="${esc(s.t)}">${esc(s.id)} · ${esc(s.v || "")}</a>`).join("")}</div></div>`;
 }
 
 function header(kicker) {

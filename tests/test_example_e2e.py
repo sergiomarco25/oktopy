@@ -71,6 +71,38 @@ def _smoke_atlas(page, tmp_path):
                    "call": "holds", "est": 0.4, "se": 0.1, "own": int(g == "human")} for g in ("human", "mouse")],
         "diff": [{"claim_id": c, "grouping": "species", "n_groups": 2, "pattern": "holds in all", "q": 5.0, "df": 1,
                   "p_between": 0.02, "larger_in": "human", "few": 0}]}
+    # annotated papers, cell-type summaries, untested reasons and a page name other than "atlas"
+    def note(cl, verdict):
+        return {"id": cl["id"], "statement": "s", "quote": "q", "location": "Results", "verdict": verdict,
+                "certainty": "Low", "centrality": "headline", "cell_types": [], "genes": [], "direction": "up",
+                "contrast": "x", "organisms": "human", "reasons": "r",
+                "tests": [{"d": dss[0], "role": "replication", "o": "reproduced", "sp": "human"},
+                          {"d": dss[-1], "role": "other_species", "o": "not_reproduced", "sp": "mouse", "con": "a"}],
+                "groups": {"species": [{"g": "human", "k": 1, "call": "holds"}]},
+                "statements": [{"id": "S1", "t": "t", "v": "Supported", "stance": "supports"}]}
+    cl3 = d["claims"][:3]
+    meta = {"first_author": "A", "year": "2020", "title": "T", "journal": "J", "doi": "10.1/x"}
+    d["manuscripts"] = {
+        cl3[0]["paper"]: {"paper": cl3[0]["paper"], "mode": "full", "meta": meta,
+                          "claims": {x["id"]: note(x, v) for x, v in zip(cl3, ("Supported", "Contradicted", "Untested"))},
+                          "blocks": [{"k": "h", "lv": 1, "t": "Results"}, {"k": "p", "s": ["One.", "Two."]},
+                                     {"k": "fig", "lab": "Figure 1", "s": ["Caption."]}],
+                          "main": {cl3[0]["id"]: [[1, 0]]}, "related": {cl3[1]["id"]: [[1, 1]]},
+                          "unplaced": [cl3[2]["id"]], "authors": ["A B"], "journal": "J", "year": "2020",
+                          "licence": "cc by", "licence_text": "", "licence_url": "", "title": "T", "pmcid": "PMC1",
+                          "generated": "2026-12-11"},
+        "otherpaper": {"paper": "otherpaper", "mode": "notes", "meta": meta, "reason": "not open access",
+                       "claims": {x["id"]: note(x, "Inconclusive") for x in cl3}, "title": "U", "journal": "J",
+                       "year": "2021", "authors": []}}
+    d["celltypes"] = {dss[0]: {"classes": ["A", "B"], "n_cells": {"A": 10, "B": 20}, "genes": ["G1", "G2"],
+                               "gene_class": {"G1": "A", "G2": "B"}, "mean": [[1, 0], [0, 2]],
+                               "frac": [[0.9, 0.1], [0.05, 0.8]],
+                               "annotation": {"label_column": "author_cell_type", "n_author_labels": 2,
+                                              "mapping": [["a", "A", 10], ["b", "B", 20]],
+                                              "marker_check": {"metric": "m", "value": 0.97, "text": "t"},
+                                              "method": "m", "notes": "n"}}}
+    d["untested"] = {d["claims"][-1]["id"]: ["design", "a reason"]}
+    d["field"]["noun"] = "review"
     g = tmp_path / "atlas_groups.html"
     g.write_text(s[:i] + json.dumps(d) + s[i + n:])
     r = subprocess.run([node, str(smoke), str(g)], capture_output=True, text=True)

@@ -10,6 +10,9 @@ the `sample` capability, "Ask the atlas" can call Claude).
 
 config/project.toml [atlas], all optional:
   title, headline, lead, crumb   page title and overview wording (default: [project] title and description)
+  brand                          the name in the page header (default: title)
+  noun                           what the page calls itself in running text ("this atlas", "Ask the atlas");
+                                 default "atlas" (e.g. "review", "evidence map")
   disease, case_label            names for the case group in captions (its short name; "<name> vs control")
   scope                          what the records are about, for the "Ask" prompt
   examples, ask_placeholder      example questions; stop_words for search
@@ -23,6 +26,13 @@ config/project.toml [atlas], all optional:
                                  programmes, regions, specificity, genetics, genes, pathways; see the template)
   out                            output path (default reports/atlas.html)
 The engine's page shows the biology sections only when a project's extras provide their tables.
+
+Optional inputs the page picks up when they exist (none: nothing added):
+  raw/manuscripts/index.tsv      annotated papers (oktopy manuscripts --fetch) shown inside the page at #papers
+  results/umaps/<dataset>.json   embeddings for the dataset pages
+  results/celltypes/<dataset>.json  marker dot plot and annotation account per dataset (keys: classes, genes, mean,
+                                 frac, n_cells, gene_class, annotation)
+  claims/untested_reasons.tsv    claim_id, category, reason: why a claim has no test, shown on its page
 """
 import argparse
 import html as _html
@@ -44,7 +54,7 @@ ATLAS = cfg.CONFIG.get("atlas", {})
 TEMPLATE = Path(__file__).with_name("atlas_template.html")
 FIELD_KEYS = ("title", "headline", "lead", "crumb", "disease", "case_label", "scope", "examples", "ask_placeholder",
               "stop_words", "region_groups", "region_group_of", "key_findings", "graph_start", "regions_label",
-              "dataset_kind", "data_note", "organ")
+              "dataset_kind", "data_note", "organ", "brand", "noun")
 
 
 def recs(df, digits=4):
@@ -191,7 +201,51 @@ def data(db, public=False):
         stats=stats(claims, s["datasets"]), cell_order=cells + ["ALL"], field=field(), contrast_labels=contrast_labels(db),
         public=bool(public), links={"question_form": question_form()} if public else {},
         kg=knowledge_graph(db, public), **species_split(), **synthesis_data(db), **groups_data(db),
-        **umaps_data(s["datasets"]))
+        **umaps_data(s["datasets"]), **celltypes_data(s["datasets"]), **manuscripts_data(db, public),
+        **untested_data())
+
+
+def celltypes_data(datasets):
+    """Marker dot plots and the annotation account of each dataset (results/celltypes/<dataset>.json)."""
+    d = cfg.RESULTS / "celltypes"
+    if not d.is_dir():
+        return {}
+    out = {ds: json.loads((d / f"{ds}.json").read_text()) for ds in datasets.dataset if (d / f"{ds}.json").exists()}
+    return {"celltypes": out} if out else {}
+
+
+def untested_data():
+    """Why claims have no test (claims/untested_reasons.tsv: claim_id, category, reason)."""
+    f = cfg.REPO / "claims" / "untested_reasons.tsv"
+    if not f.exists():
+        return {}
+    t = pd.read_csv(f, sep="\t", dtype=str).fillna("")
+    return {"untested": {r.claim_id: [r.category, r.reason] for r in t.itertuples()}}
+
+
+def manuscripts_data(db, public=False):
+    """The annotated papers (oktopy manuscripts) inside the page, at #papers and #paper/<id>: with raw/manuscripts/
+    (`oktopy manuscripts --fetch`) every published paper of the store gets its reading view, the full text where its
+    licence allows adapted copies, else its claims with short quotes. Without raw/manuscripts nothing is added."""
+    raw = cfg.RAW / "manuscripts"
+    if not (raw / "index.tsv").exists():
+        return {}
+    import csv
+    from oktopy import manuscripts as ms
+    with (raw / "index.tsv").open() as fh:
+        idx = {r["paper"]: r for r in csv.DictReader(fh, delimiter="\t")}
+    con = sqlite3.connect(db)
+    papers = [r[0] for r in con.execute("SELECT DISTINCT paper FROM claim WHERE origin = 'published' OR origin IS NULL "
+                                        "ORDER BY paper")]
+    con.close()
+    if public:
+        papers = [p for p in papers if p not in cfg.PRIVATE_PAPERS]
+    out = {}
+    for p in papers:
+        doc = ms.build_page(p, db, raw, idx, "")
+        doc.pop("atlas", None)
+        out[p] = doc
+    return {"manuscripts": out} if out else {}
 
 
 def umaps_data(datasets, n=3000):
@@ -319,7 +373,7 @@ def main(argv=None):
     tpl = ROOT / ATLAS["template"] if ATLAS.get("template") else TEMPLATE
     default = ATLAS.get("out", "reports/atlas.html")
     out = Path(a.out) if a.out else ROOT / (default.replace(".html", "_public.html") if a.public else default)
-    if (out.parent / "papers" / "index.html").exists():  # oktopy manuscripts: the annotated papers beside the page
+    if not d.get("manuscripts") and (out.parent / "papers" / "index.html").exists():  # pages beside the page
         d["papers_href"] = "papers/index.html"
     write(render(d, tpl), out, artifact=not a.public)
     print(f"{out} ({out.stat().st_size / 1e6:.1f} MB): {len(d['claims'])} claims, {len(d['datasets'])} datasets, "

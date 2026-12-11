@@ -19,6 +19,19 @@
   (results/umaps/<dataset>.json) shown on the dataset pages, coloured by cell class, the authors' labels or diagnosis.
 - Claims table: the dataset columns can be ordered and grouped by a dataset attribute (species, model, assay,
   year, donors), with a band naming each group.
+- The annotated papers are part of the page: with raw/manuscripts/ (`oktopy manuscripts --fetch`) the atlas carries
+  every paper's reading view at `#papers` and `#paper/<id>` (`#paper/<id>/<claim>` scrolls to the claim), so nothing
+  links to a separate file; the landing page lists the papers with their ratings. The standalone pages remain as an
+  export.
+- Dataset pages: the cell-type annotation (results/celltypes/<dataset>.json: the authors' labels and the class each
+  was mapped to, the marker check, and a dot plot of canonical markers per class), the other species' tests run on
+  the dataset (context), and UMAP controls (dot size, label size, names on the plot, plot size).
+- Untested claims: claims/untested_reasons.tsv (claim_id, category, reason) is shown on each claim with no test;
+  test notes are shown in plain words ("no donor-level test for this kind of claim" instead of "handled in a later
+  pass").
+- Cell types carry their glyph on the cell-type pages and claim pages.
+- `[atlas] brand` and `noun`: the name in the header and what the page calls itself in running text (default
+  "atlas"; e.g. "review").
 - Fix (0.6.0): the claim page's "Group by" menu received the grouping names as a list and put every test under
   "not reported"; it now receives the name -> column map.
 - Fix: dataset years stored as 8-byte integers are read back as numbers on the page.
