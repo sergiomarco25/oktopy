@@ -103,6 +103,11 @@ def _smoke_atlas(page, tmp_path):
                                               "method": "m", "notes": "n"}}}
     d["untested"] = {d["claims"][-1]["id"]: ["design", "a reason"]}
     d["field"]["noun"] = "review"
+    cls0 = next((x["cell_class"] for x in d.get("comp", []) if x.get("cell_class")), "ALL")
+    d["genes_cols"] = {"gene": ["G1", "G1", "G2", "g2"], "cell_class": ["ALL", cls0, "ALL", "ALL"],
+                       "con": ["a", "a", "a", "b"], "est": [1.0, -0.5, -2.0, 1.5], "fdr": [0.01, 0.2, 0.001, 0.03],
+                       "k": [2, 2, 3, 2], "frac_dir": [1.0, 0.5, 1.0, 1.0]}
+    d["gene_contrasts"] = [{"code": "a", "label": "human: A"}, {"code": "b", "label": "mouse: B"}]
     g = tmp_path / "atlas_groups.html"
     g.write_text(s[:i] + json.dumps(d) + s[i + n:])
     r = subprocess.run([node, str(smoke), str(g)], capture_output=True, text=True)

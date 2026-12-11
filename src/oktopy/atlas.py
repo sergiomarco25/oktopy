@@ -22,6 +22,9 @@ config/project.toml [atlas], all optional:
   template                       a project's own page (path from the repository); default the engine's
   dataset_kind, data_note        wording of the datasets page and the data section (default: single-nucleus,
                                  brain-bank ancestry note)
+  gene_meta                      contrasts whose DE results (results/de_cache) are pooled per gene and cell class
+                                 for the Genes pages when no extras provide genes, e.g. ["IPF_vs_control",
+                                 "bleo_fibrotic_vs_control"]; gene_meta_labels {contrast: label}
   extras                         "module:function(data, public)" returning tables a project adds (composition,
                                  programmes, regions, specificity, genetics, genes, pathways; see the template)
   out                            output path (default reports/atlas.html)
@@ -205,6 +208,63 @@ def data(db, public=False):
         **untested_data())
 
 
+def gene_meta(datasets, contrasts, named=(), top=120, labels=None):
+    """Gene-level meta-analysis over the DE cache: for each contrast, gene and cell class, the datasets' edgeR results
+    combined by a weighted Stouffer z (weights sqrt(n_case + n_ref); z from each p with the sign of its log fold
+    change), the weighted mean log2 fold change, the share of datasets in its direction, BH FDR per contrast and class.
+    Kept: genes tested in >= 2 datasets of the cell classes (not the state_* subpopulations), per contrast x class the
+    `top` most significant up and down genes with FDR < 0.1, and the genes a claim names (all cells, and any class with
+    FDR < 0.25). Columns (packed as lists, unpacked by the page): gene, cell_class, con, est, fdr, k, frac_dir."""
+    from scipy import stats as st
+    root = cfg.RESULTS / "de_cache"
+    named = set(named)
+    out = []
+    for con in contrasts:
+        parts = []
+        for ds in datasets:
+            log = root / ds / "de_log.tsv"
+            if not log.exists():
+                continue
+            lg = pd.read_csv(log, sep="\t")
+            for r in lg[lg.contrast == con].itertuples():
+                f = root / ds / "de" / f"{r.region}__{r.cell_class}__{con}.tsv.gz"
+                if not f.exists():
+                    continue
+                t = pd.read_csv(f, sep="\t", usecols=["gene", "logFC", "p"]).dropna()
+                t["cell_class"], t["ds"], t["w"] = r.cell_class, ds, np.sqrt(float(r.n_case) + float(r.n_ref))
+                parts.append(t)
+        if not parts:
+            continue
+        t = pd.concat(parts, ignore_index=True)
+        t = t.groupby(["gene", "cell_class", "ds"], as_index=False).agg(logFC=("logFC", "mean"), p=("p", "min"), w=("w", "max"))
+        t["z"] = np.sign(t.logFC) * st.norm.isf(np.clip(t.p, 1e-300, 1) / 2)
+        t["wz"], t["wl"], t["w2"] = t.w * t.z, t.w * t.logFC, t.w ** 2
+        g = t.groupby(["gene", "cell_class"]).agg(k=("ds", "size"), wz=("wz", "sum"), wl=("wl", "sum"), w=("w", "sum"),
+                                                  w2=("w2", "sum")).reset_index()
+        g = g[(g.k >= 2) & ~g.cell_class.astype(str).str.startswith("state_")].copy()
+        g["est"] = g.wl / g.w
+        z = g.wz / np.sqrt(g.w2)
+        g["p"] = 2 * st.norm.sf(np.abs(z))
+        sd = t.merge(g[["gene", "cell_class", "est"]], on=["gene", "cell_class"])
+        g = g.merge((np.sign(sd.logFC) == np.sign(sd.est)).groupby([sd.gene, sd.cell_class]).mean().rename("frac_dir")
+                    .reset_index(), on=["gene", "cell_class"])
+        g["fdr"] = g.groupby("cell_class").p.transform(lambda x: st.false_discovery_control(x.values))
+        keep = g.gene.isin(named) & (g.cell_class.eq("ALL") | (g.fdr < 0.25))
+        for _, h in g[g.fdr < 0.1].groupby("cell_class"):
+            keep |= g.index.isin(h[h.est > 0].nsmallest(top, "fdr").index) | g.index.isin(h[h.est < 0].nsmallest(top, "fdr").index)
+        g = g[keep]
+        out.append(g.assign(con=con)[["gene", "cell_class", "con", "est", "fdr", "k", "frac_dir"]])
+    if not out:
+        return {}
+    rows = pd.concat(out, ignore_index=True)
+    rows["est"], rows["frac_dir"] = rows.est.round(3), rows.frac_dir.round(2)
+    rows["fdr"] = rows.fdr.map(lambda x: float(f"{x:.2g}"))
+    labels = labels or {}
+    return {"genes_cols": {c: rows[c].tolist() for c in rows.columns},
+            "gene_contrasts": [{"code": c, "label": labels.get(c, c.replace("_", " "))} for c in contrasts
+                               if (rows.con == c).any()]}
+
+
 def celltypes_data(datasets):
     """Marker dot plots and the annotation account of each dataset (results/celltypes/<dataset>.json)."""
     d = cfg.RESULTS / "celltypes"
@@ -370,6 +430,9 @@ def main(argv=None):
     d = data(db, a.public)
     if ATLAS.get("extras"):
         d.update(_call(ATLAS["extras"], d, a.public) or {})
+    if ATLAS.get("gene_meta") and not d.get("genes"):  # the Genes pages from the DE cache (opt-in)
+        d.update(gene_meta([x["dataset"] for x in d["datasets"]], list(ATLAS["gene_meta"]), d["gene_claims"],
+                           labels=ATLAS.get("gene_meta_labels")))
     tpl = ROOT / ATLAS["template"] if ATLAS.get("template") else TEMPLATE
     default = ATLAS.get("out", "reports/atlas.html")
     out = Path(a.out) if a.out else ROOT / (default.replace(".html", "_public.html") if a.public else default)

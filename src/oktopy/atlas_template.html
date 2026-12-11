@@ -56,6 +56,10 @@ select,input.f{padding:5px 8px;border:1px solid var(--line);border-radius:2px;ba
 .ccard .n{font-weight:600}
 .legend{display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:12px;color:var(--ink2);margin:6px 0}
 .umleg .legend{font-size:inherit}
+.gheat text{font-family:var(--sans)}.gheat a:hover text{fill:var(--accent)}
+.gchips{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-end}
+.gchip{display:inline-flex;flex-direction:column;gap:2px;font-style:italic;color:var(--ink);min-width:44px}.gchip:hover{text-decoration:none;color:var(--accent)}
+.gchip .mvbar{height:4px;margin:0;width:100%}
 .papgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 22px;margin-top:10px}
 .papcell{display:block;border-top:1px solid var(--line);padding:8px 0 4px;color:var(--ink)}.papcell:hover{text-decoration:none}.papcell:hover b{color:var(--accent)}
 .papcell b{display:block;font:600 15px/1.3 var(--serif)}.papcell .mvbar{margin:6px 0 2px}
@@ -181,14 +185,17 @@ canvas.umap{display:block;cursor:crosshair}
 .mleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--ink2)}
 .mleg span::before{content:"";display:inline-block;width:9px;height:9px;margin-right:5px;vertical-align:-1px;background:var(--c)}
 .mtog{display:flex;gap:14px;font-size:13px;color:var(--ink2)}.mtog label{display:flex;gap:6px;align-items:center;cursor:pointer}
-.ms .doc{display:grid;grid-template-columns:minmax(0,680px) minmax(0,330px);gap:0 44px;margin-top:20px}
-.ms .doc h2{grid-column:1;font:600 21px/1.3 var(--serif);margin:34px 0 6px}
-.ms .doc h3{grid-column:1;font:600 17px/1.35 var(--serif);margin:24px 0 4px;color:var(--ink);text-transform:none;letter-spacing:0}
-.ms .doc h4{grid-column:1;font:italic 400 16.5px/1.4 var(--serif);margin:18px 0 2px;color:var(--ink2)}
-.ms .txt{grid-column:1;margin:0 0 14px;font:17px/1.62 var(--serif)}.ms .txt p{margin:0;hyphens:auto}
+.ms .doc{max-width:720px;margin-top:20px}
+.ms .doc h2{font:600 21px/1.3 var(--serif);margin:34px 0 6px}
+.ms .doc h3{font:600 17px/1.35 var(--serif);margin:24px 0 4px;color:var(--ink);text-transform:none;letter-spacing:0}
+.ms .doc h4{font:italic 400 16.5px/1.4 var(--serif);margin:18px 0 2px;color:var(--ink2)}
+.ms .txt{margin:0 0 14px;font:17px/1.62 var(--serif)}.ms .txt p{margin:0;hyphens:auto}
 .ms .fig{font-size:15px;line-height:1.55;color:var(--ink2);border-left:2px solid var(--line);padding-left:14px}
 .ms .fig .lab{font:600 12px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px}
-.ms aside{grid-column:2;font-size:13px;line-height:1.45;margin:0 0 14px}
+.mslot{font-size:13px;line-height:1.45;margin:-8px 0 14px}
+.mslot .mcard{display:none;border-top:0;border-left:3px solid var(--c);background:color-mix(in srgb,var(--c) 6%,#fff);padding:8px 12px;margin:0 0 6px}
+.mslot .mcard.show,.ms.allnotes .mslot .mcard{display:block}
+.ms.headline.allnotes .mslot .mcard:not(.head){display:none}
 .ms .s.hl{background:color-mix(in srgb,var(--c) 15%,transparent);box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--c) 70%,transparent);cursor:pointer;padding:1px 0}
 .ms .s.hl:hover,.ms .s.hl.on{background:color-mix(in srgb,var(--c) 28%,transparent)}
 .ms .s.rel{text-decoration:underline dotted color-mix(in srgb,var(--muted) 80%,transparent);text-underline-offset:4px;cursor:pointer}
@@ -218,7 +225,7 @@ table.midx td .t{font:15.5px/1.4 var(--serif);color:var(--ink)}
 .dpwrap{overflow-x:auto}.dotplot text{font-family:var(--sans)}
 .umctl{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:12.5px;color:var(--ink2)}
 .umctl input[type=range]{width:90px;vertical-align:middle}
-@media (max-width:980px){.ms .doc,.mnotes .item{grid-template-columns:1fr}.ms aside{grid-column:1}.mmini{display:none}.msum{grid-template-columns:1fr}}
+@media (max-width:980px){.mnotes .item{grid-template-columns:1fr}.mmini{display:none}.msum{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -237,11 +244,13 @@ const D = /*__DATA__*/null;
 // pages are left out: a field without biology tables gets an atlas of its claims, tests, datasets and genes
 const F = D.field || {};
 const NOUN = F.noun || "atlas", NOUN_C = NOUN[0].toUpperCase() + NOUN.slice(1);  // what the page calls itself
+if (D.genes_cols) { const c = D.genes_cols, ks = Object.keys(c); D.genes = c.gene.map((_, i) => Object.fromEntries(ks.map(k => [k, c[k][i]]))); delete D.genes_cols; }
 for (const [k, v] of Object.entries({prog: [], comp: [], region: [], spec: [], gen: [], het: [], themes: [], genes: [], gsea: [],
   anat: [], sites: {}, programmes: {}, links: {}, background: [], statements: [], relations: [], cell_order: ["ALL"]})) if (D[k] == null) D[k] = v;
 const NAV_OFF = {summary: !D.synthesis, programmes: !D.prog.length, consensus: !D.statements.length, papers: !(D.manuscripts || D.papers_href), regions: !(D.region || []).length};
 if (!D.manuscripts && D.papers_href) document.getElementById("navpapers").href = D.papers_href;
 document.querySelectorAll("#nav a").forEach(a => { if (NAV_OFF[a.dataset.v]) a.style.display = "none"; });
+const GCONS = D.gene_contrasts || [], geneState = {con: (D.gene_contrasts || [])[0]?.code || null};  // pooled DE per comparison (oktopy atlas gene_meta)
 const CASES = F.disease || "cases", MAIN = F.main_contrast || "case_vs_control";
 // ------------------------------------------------------------------ indexes
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -679,8 +688,8 @@ function mHeader(doc, kicker) {
   return `<div class="kicker">${kicker}</div><h1>${esc(doc.title || m.title)}</h1>
   <div class="mbyline">${esc(auth)}<br><span class="j">${esc(doc.journal || m.journal)}</span> ${esc(doc.year || m.year)}${m.doi ? ` · <a href="https://doi.org/${esc(m.doi)}" target="_blank" rel="noopener">doi:${esc(m.doi)}</a>` : ""}${doc.pmcid ? ` · <a href="https://pmc.ncbi.nlm.nih.gov/articles/${esc(doc.pmcid)}/" target="_blank" rel="noopener">${esc(doc.pmcid)}</a>` : ""}</div>`;
 }
-const msState = {head: false, rel: true};
-const mToggles = () => `<div class="mtog"><label><input type="checkbox" ${msState.head ? "checked" : ""} onchange="msState.head=this.checked;this.closest('.ms').classList.toggle('headline',this.checked)"> Headline claims only</label><label><input type="checkbox" ${msState.rel ? "checked" : ""} onchange="msState.rel=this.checked;this.closest('.ms').classList.toggle('norel',!this.checked)"> Related sentences</label></div>`;
+const msState = {head: false, rel: true, all: false};
+const mToggles = () => `<div class="mtog"><label><input type="checkbox" ${msState.head ? "checked" : ""} onchange="msState.head=this.checked;this.closest('.ms').classList.toggle('headline',this.checked)"> Headline claims only</label><label><input type="checkbox" ${msState.rel ? "checked" : ""} onchange="msState.rel=this.checked;this.closest('.ms').classList.toggle('norel',!this.checked)"> Related sentences</label><label><input type="checkbox" ${msState.all ? "checked" : ""} onchange="msState.all=this.checked;this.closest('.ms').classList.toggle('allnotes',this.checked)"> Show all notes</label></div>`;
 function msFull(doc) {
   const claims = doc.claims, main = doc.main || {}, related = doc.related || {};
   const at = {}, first = {}, rel = {};
@@ -690,7 +699,7 @@ function msFull(doc) {
   const rank = id => (/headline/i.test(claims[id]?.centrality || "") ? 0 : 1);
   const ids = Object.keys(claims), short = x => x.replace(doc.paper + "-", "");
   let out = mHeader(doc, "Annotated paper") + `<div class="mlic">${doc.licence_url ? `<a href="${esc(doc.licence_url)}" target="_blank" rel="noopener">${esc(String(doc.licence).toUpperCase())}</a>` : esc(String(doc.licence).toUpperCase())}. ${esc(doc.licence_text)} Text from Europe PMC; references to the bibliography, tables and equations removed. Highlights, tags and notes added by oktopy (${esc(doc.generated)}): they are this project's re-tests, not the authors'.</div>
-  <div class="msum"><div><div class="n"><b>${ids.length}</b>claims extracted from this paper · ${Object.keys(main).length} highlighted where they are made</div>${mvbar(ids.map(i => claims[i].verdict))}</div>${mToggles()}</div>
+  <div class="msum"><div><div class="n"><b>${ids.length}</b>claims extracted from this paper · ${Object.keys(main).length} highlighted where they are made · click a highlighted sentence or its tag to open its note</div>${mvbar(ids.map(i => claims[i].verdict))}</div>${mToggles()}</div>
   <div class="doc">`;
   doc.blocks.forEach((b, bi) => {
     if (b.k === "h") { const h = Math.min(4, b.lv + 1); out += `<h${h}>${esc(b.t)}</h${h}>`; return; }
@@ -705,7 +714,7 @@ function msFull(doc) {
       return `<span class="s">${esc(s)}</span>`;
     }).join(" ");
     out += `<div class="txt${b.k === "fig" ? " fig" : ""}">${b.k === "fig" ? `<span class="lab">${esc(b.lab)}</span>` : ""}<p>${sents}</p></div>`;
-    out += `<aside>${(cardsAt[bi] || []).sort((a, c) => rank(a) - rank(c)).map(id => mCard(doc, claims[id])).join("")}</aside>`;
+    if (cardsAt[bi]) out += `<div class="mslot">${cardsAt[bi].sort((a, c) => rank(a) - rank(c)).map(id => mCard(doc, claims[id])).join("")}</div>`;
   });
   if ((doc.unplaced || []).length) out += `<div class="munplaced"><div class="kicker">Not found in the text</div>${doc.unplaced.map(id => `<div style="margin:8px 0">${mCard(doc, claims[id])}<span class="sub">Quote: “${esc(claims[id].quote)}” · ${esc(claims[id].location)}</span></div>`).join("")}</div>`;
   const total = doc.blocks.length;
@@ -730,21 +739,26 @@ pages.papers = () => {
 pages.paper = id => {
   const doc = MS[id]; if (!doc) return `<div class="empty">No annotated version of ${esc(id)}.</div>`;
   const m = doc.meta || {};
-  return `<div class="ms${msState.head ? " headline" : ""}${msState.rel ? "" : " norel"}"><div class="crumb"><a href="#papers">Papers</a> › ${esc((m.first_author || id) + " " + (m.year || ""))}</div>${doc.mode === "full" ? msFull(doc) : msNotes(doc)}</div>`;
+  return `<div class="ms${msState.head ? " headline" : ""}${msState.rel ? "" : " norel"}${msState.all ? " allnotes" : ""}"><div class="crumb"><a href="#papers">Papers</a> › ${esc((m.first_author || id) + " " + (m.year || ""))}</div>${doc.mode === "full" ? msFull(doc) : msNotes(doc)}</div>`;
 };
 function msFocus(id, scroll) {
   const cd = document.getElementById("mcard-" + id); if (!cd) return;
   document.querySelectorAll(".ms .s.on").forEach(x => x.classList.remove("on"));
   const hl = document.querySelectorAll(`.ms .s.hl[data-claims~="${CSS.escape(id)}"]`);
   hl.forEach(x => x.classList.add("on"));
+  cd.classList.add("show", "flash"); setTimeout(() => cd.classList.remove("flash"), 1400);
   if (scroll) (hl[0] || cd).scrollIntoView({behavior: "smooth", block: "center"});
-  cd.classList.add("flash", "open"); setTimeout(() => cd.classList.remove("flash"), 1400);
 }
 document.addEventListener("click", e => {
   if (!e.target.closest?.(".ms") || e.target.closest("a,input,label")) return;
   const t = e.target.closest("[data-claim],.s.hl,.s.rel");
-  if (t) { const id = t.dataset.claim || t.dataset.claims.split(" ")[0]; msFocus(id, !!t.closest(".mmini") || t.classList.contains("rel")); return; }
-  const cd = e.target.closest(".mcard"); if (cd) cd.classList.toggle("open");
+  const cd = e.target.closest(".mcard"); if (cd) { cd.classList.toggle("open"); return; }
+  if (t) {  // a highlighted sentence or its tag: open its notes under the paragraph, or close them when open
+    const ids = t.dataset.claim ? [t.dataset.claim] : t.dataset.claims.split(" ");
+    const cards = ids.map(i => document.getElementById("mcard-" + i)).filter(Boolean);
+    if (t.closest(".mmini") || t.classList.contains("rel") || !cards.every(c => c.classList.contains("show"))) { ids.forEach((i, k) => msFocus(i, k === 0 && (!!t.closest(".mmini") || t.classList.contains("rel")))); }
+    else { cards.forEach(c => c.classList.remove("show")); document.querySelectorAll(".ms .s.on").forEach(x => x.classList.remove("on")); }
+  }
 });
 
 // ------------------------------------------------------------------ cell-type annotation of a dataset (results/celltypes)
@@ -1012,7 +1026,7 @@ pages.cell = c => {
     return r && {label: `${sc} · ${den}`, est: r.est, lo: r.est - 1.96 * r.se, hi: r.est + 1.96 * r.se, sig: r.fdr < 0.05, tip: tip(`${cname(c)} · ${sc}`, [`${den}: Δ logit <b>${f2(r.est)}</b>`, `FDR ${fp(r.fdr)} · ${r.k} datasets`])}; })).filter(Boolean);
   const progs = D.prog.filter(r => r.cell_class === c && r.test === MAIN).sort((a, b) => b.est - a.est);
   const CLONE = /^[A-Z]{1,2}\d{5,6}\.\d+$/;
-  const genes = D.genes.filter(g => g.cell_class === c && g.fdr < 0.05 && !CLONE.test(g.gene));
+  const genes = D.genes.filter(g => g.cell_class === c && g.fdr < 0.05 && !CLONE.test(g.gene) && (!g.con || g.con === geneState.con));
   const up = genes.filter(g => g.est > 0).sort((a, b) => b.est - a.est).slice(0, 15), dn = genes.filter(g => g.est < 0).sort((a, b) => a.est - b.est).slice(0, 15);
   const gs = D.gsea.filter(g => g.cell_class === c);
   const gen = D.gen.filter(g => g.cell_class === c && g.k >= 3 && !(F.overlap_sets || []).includes(g.set_type));
@@ -1369,12 +1383,84 @@ pages.dataset = id => {
 };
 // --- genes
 pages.genes = () => {
+  if (!GCONS.length) return genesPagePlain();
+  const CLONE = /^[A-Z]{1,2}\d{5,6}\.\d+$/;
+  const G = D.genes.filter(g => g.con === geneState.con && !CLONE.test(g.gene));
+  const by = {}; for (const g of G) (by[g.gene] ??= {})[g.cell_class] = g;
+  const classes = CELLS.filter(c => G.some(g => g.cell_class === c && g.fdr < 0.05));
+  const best = gn => Object.values(by[gn]).reduce((a, b) => (b.fdr < a.fdr ? b : a));
+  const nSig = gn => Object.values(by[gn]).filter(x => x.fdr < 0.05 && Math.sign(x.est) === Math.sign(best(gn).est)).length;
+  const score = gn => nSig(gn) * 2 + (by[gn].ALL?.fdr < 0.05 ? 3 : 0) + Math.min(10, -Math.log10(Math.max(1e-300, best(gn).fdr))) / 10;
+  const ranked = Object.keys(by).filter(gn => best(gn).fdr < 0.05).sort((a, b) => score(b) - score(a));
+  const up = ranked.filter(gn => best(gn).est > 0).slice(0, 24), dn = ranked.filter(gn => best(gn).est < 0).slice(0, 24);
+  const lab = (GCONS.find(c => c.code === geneState.con) || {}).label || geneState.con;
+  const sel = GCONS.length > 1 ? `<div class="controls">Comparison <select onchange="geneState.con=this.value;rerender()">${GCONS.map(c => `<option value="${esc(c.code)}" ${c.code === geneState.con ? "selected" : ""}>${esc(c.label)}</option>`).join("")}</select></div>` : "";
+  return `<div class="kicker">Genes</div><h1>Which genes change, in which cells</h1>
+  <p class="lead">Every dataset's donor-level differential expression, pooled per gene and cell type. Shown here: the genes that change most consistently across datasets and cell types, then the genes the published claims name and how those claims fared. Click a gene for its page.</p>
+  <div class="sechead" style="margin-top:14px"><div></div>${sel}</div>
+  <section class="fig"><div class="fighead"><span class="fignum">Figure 1</span><h2>The most consistent changes, ${esc(lab)}</h2><p>Rows: genes ranked by the number of cell types in which they change in the same direction (FDR &lt; 0.05) across datasets. Colour: pooled log2 fold change, red up, blue down; a dot marks FDR &lt; 0.05. Hover a cell for the numbers.</p></div>
+    <div class="two"><div><h3>Up</h3>${geneHeat(up, classes, by)}</div><div><h3>Down</h3>${geneHeat(dn, classes, by)}</div></div>
+    <div class="legend"><span><i style="background:${divColor(-2, 2)}"></i>log2FC −2</span><span><i style="background:${divColor(0, 2)}"></i>0</span><span><i style="background:${divColor(2, 2)}"></i>+2</span><span>· FDR &lt; 0.05</span><span>blank: not tested in ≥ 2 datasets or not among the kept genes</span></div></section>
+  ${namedGenes()}`;
+};
+function geneHeat(genes, classes, by) {
+  if (!genes.length) return `<div class="empty">None.</div>`;
+  const cw = 17, rh = 17, lw = 92, th = 120, W = lw + classes.length * cw + 4, H = th + genes.length * rh + 4;
+  let s = `<svg class="gheat" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Genes by cell type">`;
+  classes.forEach((c, j) => { const x = lw + j * cw + cw / 2;
+    s += `<g transform="translate(${x - 7} ${th - 16})">${glyph(c, 14)}</g><text x="${x}" y="${th - 20}" transform="rotate(-60 ${x} ${th - 20})" font-size="10.5" fill="var(--ink2)">${esc(cname(c))}</text>`; });
+  genes.forEach((gn, i) => { const y = th + i * rh;
+    s += `<a href="#gene/${enc(gn)}"><text x="${lw - 6}" y="${y + rh / 2 + 4}" text-anchor="end" font-size="11.5" font-style="italic" fill="var(--ink)">${esc(gn)}</text></a>`;
+    classes.forEach((c, j) => { const r = by[gn][c], x = lw + j * cw;
+      if (!r) { s += `<rect x="${x + .5}" y="${y + .5}" width="${cw - 1}" height="${rh - 1}" fill="#fafaf8"/>`; return; }
+      s += `<rect x="${x + .5}" y="${y + .5}" width="${cw - 1}" height="${rh - 1}" fill="${divColor(r.est, 2)}" data-tip="<b>${esc(gn)}</b> in ${esc(cname(c))}<br>log2FC ${f2(r.est)} · FDR ${fp(r.fdr)}<br>${r.k} datasets, ${pct(r.frac_dir, 1)}% same direction"/>${r.fdr < 0.05 ? `<circle cx="${x + cw / 2}" cy="${y + rh / 2}" r="1.9" fill="#16181d" opacity=".75" pointer-events="none"/>` : ""}`; }); });
+  return `<div class="dpwrap">${s}</svg></div>`;
+}
+const GFAM = [["Matrix and fibrosis", /^(COL\d|FN1|ELN|LUM|DCN|POSTN|CTHRC1|SPARC|TNC|FBN|LOX|MMP|TIMP|ITG|ACTA2|TAGLN|PDGFR|THY1|SERPINE|CTGF|CCN)/i],
+  ["Epithelium", /^(KRT|CLDN|SFTP|SCGB|AGER|HOPX|LAMP3|ABCA3|MUC|FOXJ1|TP63|SOX\d|NKX2|EPCAM|CDH1|NDRG1|SPRR|SFN|LGALS|RTKN2|EMP2|CDKN)/i],
+  ["Chemokines and cytokines", /^(CXCL|CCL|IL\d|IL1|TNF|TGFB|IFN|CSF|SPP1|CHI3L|OSM|LIF|PDGFA|PDGFB|AREG|EREG)/i],
+  ["Immune cells", /^(CD\d|HLA|H2-|MARCO|FABP4|C1Q|LYZ|FCN1|S100A|MS4A|PTPRC|TREM|SIGLEC|ITGAX|MRC1|GPNMB|FOXP3|GZM|PRF1|JCHAIN|MZB1|IGH|LY6)/i],
+  ["Signalling and transcription", /^(WNT|NOTCH|HES|HEY|FGF|BMP|SHH|AXIN|LGR|YAP|TEAD|SMAD|HIF|NFK|STAT|JUN|FOS|EGR|ATF|KLF|GATA|NR4A|EDN|PLAU|VEGF|ANGPT|KDR)/i],
+  ["Other genes", /./]];
+function namedGenes() {
+  const gc = Object.entries(D.gene_claims || {}).filter(([, v]) => v[0].length);
+  if (!gc.length) return "";
+  const fam = {}; for (const [g, v] of gc) { const f = GFAM.find(([, re]) => re.test(g))[0]; (fam[f] ??= []).push([g, v[0]]); }
+  return `<section class="fig"><div class="fighead"><span class="fignum">Figure 2</span><h2>The genes the claims name</h2><p>${gc.length} genes named by the published claims, grouped by function. Size: the number of claims naming the gene; the bar under each, how those claims fared.</p></div>
+    ${GFAM.map(([f]) => fam[f]).map((l, i) => l ? `<h3>${esc(GFAM[i][0])} <span class="sub" style="text-transform:none;letter-spacing:0">${l.length}</span></h3><div class="gchips">${l.sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).map(([g, ids]) => { const vs = ids.map(id => C[id]?.verdict || "Untested");
+      return `<a class="gchip" href="#gene/${enc(g)}" style="font-size:${Math.min(17, 11.5 + 1.2 * Math.sqrt(ids.length - 1))}px" title="${ids.length} claim${ids.length > 1 ? "s" : ""}">${esc(g)}${mvbar(vs, false)}</a>`; }).join("")}</div>` : "").join("")}
+    <div class="mleg" style="margin-top:10px">${MVORDER.map(v => `<span style="--c:${MVC(v)}">${esc(v)}</span>`).join("")}</div></section>`;
+}
+pages.gene = g => {
+  if (!GCONS.length) return genePagePlain(g);
+  const G = String(g).toUpperCase(), rows = D.genes.filter(x => x.gene.toUpperCase() === G);
+  const [named, insig] = D.gene_claims[g] || Object.entries(D.gene_claims).find(([k]) => k.toUpperCase() === G)?.[1] || [[], []];
+  const classes = CELLS.filter(c => rows.some(r => r.cell_class === c));
+  const cw = 26, rh = 26, lw = 190, th = 120, W = lw + classes.length * cw + 4, H = th + GCONS.length * rh + 4;
+  let s = `<svg class="gheat" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(g)} by cell type">`;
+  classes.forEach((c, j) => { const x = lw + j * cw + cw / 2;
+    s += `<g transform="translate(${x - 8} ${th - 18})">${glyph(c, 16)}</g><text x="${x}" y="${th - 22}" transform="rotate(-60 ${x} ${th - 22})" font-size="11" fill="var(--ink2)">${esc(cname(c))}</text>`; });
+  GCONS.forEach((k, i) => { const y = th + i * rh;
+    s += `<text x="${lw - 8}" y="${y + rh / 2 + 4}" text-anchor="end" font-size="12" fill="var(--ink)">${esc(k.label)}</text>`;
+    classes.forEach((c, j) => { const r = rows.find(x => x.con === k.code && x.cell_class === c), x = lw + j * cw;
+      s += r ? `<rect x="${x + 1}" y="${y + 1}" width="${cw - 2}" height="${rh - 2}" fill="${divColor(r.est, 2)}" data-tip="<b>${esc(r.gene)}</b> in ${esc(cname(c))}, ${esc(k.label)}<br>log2FC ${f2(r.est)} · FDR ${fp(r.fdr)}<br>${r.k} datasets, ${pct(r.frac_dir, 1)}% same direction"/>${r.fdr < 0.05 ? `<circle cx="${x + cw / 2}" cy="${y + rh / 2}" r="2.6" fill="#16181d" opacity=".75" pointer-events="none"/>` : ""}`
+        : `<rect x="${x + 1}" y="${y + 1}" width="${cw - 2}" height="${rh - 2}" fill="#fafaf8"/>`; }); });
+  s += `</svg>`;
+  const top = rows.filter(r => r.fdr < 0.05).sort((a, b) => a.fdr - b.fdr).slice(0, 6);
+  return `<div class="crumb"><a href="#genes">Genes</a> ›</div><h1><i>${esc(g)}</i></h1>
+  ${top.length ? `<p class="lead">${top.map(r => `${r.est > 0 ? "Up" : "Down"} in ${esc(cname(r.cell_class).toLowerCase())} (${esc((GCONS.find(k => k.code === r.con) || {}).label || r.con)}, log2FC ${f2(r.est)}, ${r.k} datasets)`).join("; ")}.</p>` : ""}
+  <section class="card"><h2>Across cell types, in each comparison</h2><p class="sub">Each dataset's donor-level edgeR result, pooled across datasets per cell type. Colour: pooled log2 fold change (red up, blue down); dot: FDR &lt; 0.05; blank: not tested in ≥ 2 datasets or not kept. Mouse and human symbols are matched ignoring case.</p>
+  ${classes.length ? `<div class="dpwrap">${s}</div>` : `<div class="empty">Not among the pooled genes.</div>`}</section>
+  <section class="card"><h2>Claims naming ${esc(g)} (${named.length})</h2>${claimTable(named.map(id => C[id]).filter(Boolean))}</section>
+  ${insig.length ? `<section class="card"><h2>Claims whose gene signatures include ${esc(g)} (${insig.length})</h2>${claimTable(insig.map(id => C[id]).filter(Boolean), {limit: 80})}</section>` : ""}`;
+};
+function genesPagePlain() {
   const all = D.genes.filter(g => g.cell_class === "ALL" && !/^[A-Z]{1,2}\d{5,6}\.\d+$/.test(g.gene)).sort((a, b) => a.fdr - b.fdr);
   const up = all.filter(g => g.est > 0).slice(0, 40), dn = all.filter(g => g.est < 0).slice(0, 40);
   return `<h1>Genes</h1><p class="lead">${D.genes.length ? "Genes changed consistently across datasets (gene-level meta-analysis), and the claims that name them. Search above, or start from the most consistent changes in all cells." : "Genes named by the published claims or in the signatures they are tested on. Search above for a gene."}</p>
   ${D.genes.length ? `<section class="card"><div class="two"><div><h3>Most consistently up</h3>${up.map(g => `<a class="chip" href="#gene/${enc(g.gene)}" style="border-color:${divColor(g.est, 1)}">${esc(g.gene)}</a>`).join("")}</div><div><h3>Most consistently down</h3>${dn.map(g => `<a class="chip" href="#gene/${enc(g.gene)}" style="border-color:${divColor(g.est, 1)}">${esc(g.gene)}</a>`).join("")}</div></div></section>` : `<section class="card"><h3>Genes named by the most claims</h3>${Object.entries(D.gene_claims).sort((a, b) => (b[1][0].length + b[1][1].length) - (a[1][0].length + a[1][1].length)).slice(0, 80).map(([g, [n, sg]]) => `<a class="chip" href="#gene/${enc(g)}">${esc(g)} · ${n.length + sg.length}</a>`).join("")}</section>`}`;
 };
-pages.gene = g => {
+function genePagePlain(g) {
   const rows = CELLS.map(c => D.genes.find(x => x.gene === g && x.cell_class === c)).filter(Boolean);
   const [named, insig] = D.gene_claims[g] || [[], []];
   return `<div class="crumb"><a href="#genes">Genes</a> ›</div><h1>${esc(g)}</h1>

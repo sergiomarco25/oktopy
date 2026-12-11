@@ -64,10 +64,20 @@ if (run(`HAS_MS`)) {
     const c = run(`Object.keys(MS[${JSON.stringify(p)}].claims)[0] || ""`);
     run(`location.hash = "#paper/" + ${JSON.stringify(encodeURIComponent(p))} + "/" + ${JSON.stringify(encodeURIComponent(c))}; route();`);
     ok(main().includes('href="#papers"') && main().includes("mcard"), "paper " + p + " renders with its claim notes");
+    if (run(`MS[${JSON.stringify(p)}].mode`) === "full" && Object.keys(run(`MS[${JSON.stringify(p)}].main || {}`)).length)
+      ok(main().includes('class="mslot"') && !main().includes("<aside"), "paper " + p + " keeps its notes folded under the paragraphs");
   }
   const linked = run(`D.claims.find(c => MS[c.paper] && c.quote)?.id || ""`);
   if (linked) { run(`location.hash = "#claim/" + ${JSON.stringify(encodeURIComponent(linked))}; route();`);
     ok(main().includes("read it in the paper"), "a claim page links to its sentence in the paper"); }
 }
 for (const h of ["#summary", "#datasets", "#overview", "#genes", "#cells", "#consensus"]) { run(`location.hash = ${JSON.stringify(h)}; route();`); ok(main().length > 0, h + " renders"); }
+// genes pooled per comparison (oktopy atlas gene_meta)
+if (run(`GCONS.length`)) {
+  for (const con of run(`GCONS.map(c => c.code)`)) { run(`geneState.con = ${JSON.stringify(con)}; location.hash = "#genes"; route();`);
+    ok(main().includes("Which genes change") && main().includes("Figure 1"), "the genes page renders for " + con); }
+  const gn = run(`D.genes[0].gene`); run(`location.hash = "#gene/" + ${JSON.stringify(encodeURIComponent(gn))}; route();`);
+  ok(main().includes("Across cell types, in each comparison"), "a gene page renders its comparison panel");
+  run(`location.hash = "#cell/" + encodeURIComponent(D.genes[0].cell_class); route();`); ok(main().length > 0, "a cell page renders with pooled genes");
+}
 console.log("ok " + checks);
