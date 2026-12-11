@@ -49,9 +49,9 @@
   "atlas"; e.g. "review").
 - Support score (rules 3.0.0, opt-in with `[rating] scheme = "score"`; claims/RATING.md section 7): each claim gets
   a score from 0 to 100, the posterior probability (Bayesian random effects on the datasets' SMDs; a Beta posterior on
-  the detection share for patterns) that the claim holds, and its range when any one dataset is left out. Supported
-  and Contradicted need at least two datasets on that side and must survive leaving any one out; otherwise "Likely
-  supported" or "Likely not". One dataset can no longer contradict a claim that the others reproduce. Store columns
+  the share of datasets pointing the claimed way for patterns) that the claim holds, and its range when any one
+  dataset is left out. Supported and Contradicted need at least two datasets and must survive leaving any one out
+  (patterns: two datasets detect, or contradict, it on their own); otherwise "Likely supported" or "Likely not". One dataset can no longer contradict a claim that the others reproduce. Store columns
   `score`, `score_loo_min`, `score_loo_max`, `score_pivot`, `n_for`, `n_against`; the claim page draws the score
   with its range and bands. Without the switch nothing changes.
 - Cross-species tests by orthology (opt-in, `[tests.cross_species] orthology` and `states`; oktopy.orthology): a

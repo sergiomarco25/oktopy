@@ -145,17 +145,20 @@ d_i ~ N(μ, s_i² + τ²), prior μ ~ N(0, 1) and τ ~ half-normal(0.5), evaluat
 is reproducible). The **support score** is 100 × P(μ on the claimed side | data); for claims without a direction
 100 × P(|μ| ≥ 0.2); for null claims 100 × P(|μ| < 0.2).
 
-**Pattern family.** The share of datasets that detect the pattern has a Beta(1 + detected, 1 + not detected)
-posterior; the score is 100 × P(share > 1/2).
+**Pattern family.** Each dataset votes with the direction of its test (its oriented z; where there is none, its
+outcome): the share of datasets pointing the claimed way has a Beta(1 + for, 1 + against) posterior and the score is
+100 × P(share > 1/2). A dataset that points the claimed way without reaching significance counts for the claim, not
+against it; detection itself is required for Supported (below). No-difference patterns: a dataset finding no
+difference counts for, any other outcome against.
 
 **Leave one dataset out.** The score is recomputed without each dataset in turn; the range [min, max] and the
 dataset whose removal moves it most (`score_pivot`) are stored with the score.
 
 | verdict | rule |
 |---|---|
-| Supported (or Supported (no effect)) | score ≥ 95, at least two datasets reproduce the claim on their own, and ≥ 80 without any single dataset |
+| Supported (or Supported (no effect)) | score ≥ 95, at least two datasets, and ≥ 80 without any single dataset; pattern family: at least two datasets detect it on their own |
 | Likely supported | score ≥ 80, not Supported |
-| Contradicted | score ≤ 5, ≤ 20 without any single dataset, and at least two datasets contradict the claim on their own (pattern family: > 1/2 of datasets contradict, with probability ≥ 0.95) |
+| Contradicted | score ≤ 5, at least two datasets, and ≤ 20 without any single dataset; pattern family: at least two datasets contradict it on their own |
 | Likely not | score ≤ 20, not Contradicted |
 | No effect | a directional effect claim with P(\|μ\| < 0.2) ≥ 0.80 |
 | Partly supported | pattern family, ≥ 2/3 of datasets in the claimed direction |

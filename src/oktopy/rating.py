@@ -36,11 +36,12 @@ whether the pooled interval excludes zero, so that no single dataset decides it:
   effect   a Bayesian random-effects model of the datasets' standardised effects (prior mu ~ N(0, 1), tau ~ half-normal
            0.5, on a grid) gives the probability that the effect goes the claimed way (no-difference claims: that
            |mu| < 0.2; claims without a direction: that |mu| >= 0.2). score = 100 x that probability.
-  pattern  the probability that the claim is detected in most datasets: P(rate > 0.5) under Beta(1 + detected,
-           1 + not detected).
-  Each score is recomputed leaving out each dataset in turn. Supported: score >= 95, at least two datasets that
-  reproduce the claim on their own, and >= 80 whichever single dataset is left out; Contradicted: the mirror (<= 5, at
-  most 20 without any one dataset, at least two datasets that contradict it on their own). Likely supported: score >= 80 otherwise; Likely not: <= 20; No effect (directional claims):
+  pattern  the probability that most datasets point the claimed way: P(rate > 0.5) under Beta(1 + for, 1 + against),
+           each dataset voting with the sign of its oriented z (a test that misses significance still counts for).
+  Each score is recomputed leaving out each dataset in turn. Supported: score >= 95, at least two datasets, and >= 80
+  whichever single dataset is left out (patterns: two datasets detect it on their own); Contradicted: the mirror
+  (<= 5, at least two datasets, at most 20 without any one; patterns: two datasets contradict it on their own).
+  Likely supported: score >= 80 otherwise; Likely not: <= 20; No effect (directional claims):
   P(|mu| < 0.2) >= 0.8; else Inconclusive. Certainty is assessed as before. Single-dataset evidence is never more
   than "Likely".
 
@@ -103,10 +104,16 @@ def score_verdict(out, inf, family, expected, null, d=None, se=None):
         dv, sv = d.values, se.values
         f = lambda keep: score_prob(dv[keep], sv[keep], kind)
         n = len(dv)
-    else:
-        hit = inf.outcome.eq("reproduced").values
-        f = lambda keep: beta_prob(int(hit[keep].sum()), int(keep.sum()))
-        n = len(hit)
+    else:  # direction of each dataset (oriented z; outcome where z is missing); no direction: no vote
+        zo = pd.to_numeric(inf.get("zo", pd.Series(np.nan, index=inf.index)), errors="coerce").values
+        oc = inf.outcome.values
+        sgn = np.where(np.isfinite(zo) & (zo != 0), np.sign(zo),
+                       np.where(np.isin(oc, ["reproduced", "direction_only"]), 1,
+                                np.where(oc == "contradicted", -1, 0)))
+        if null:  # a no-difference pattern: reproduced (no difference found) is for, anything else against
+            sgn = np.where(oc == "reproduced", 1, np.where(np.isin(oc, ["contradicted", "not_reproduced"]), -1, 0))
+        f = lambda keep: beta_prob(int((sgn[keep] > 0).sum()), int((sgn[keep] != 0).sum()))
+        n = len(sgn)
     n_for, against = int(inf.outcome.eq("reproduced").sum()), int(inf.outcome.eq("contradicted").sum())
     allk = np.ones(n, bool)
     P = f(allk)
@@ -116,13 +123,12 @@ def score_verdict(out, inf, family, expected, null, d=None, se=None):
                score_pivot=(ds[int(np.argmin(loo))] if P >= .5 else ds[int(np.argmax(loo))]) if loo else "",
                n_for=n_for, n_against=against)
     S, L = SCORE["supported"], SCORE["likely"]
-    if P >= S and n_for >= 2 and lo >= L:
+    firm_for = family == "effect" or n_for >= 2  # patterns: two datasets must detect it on their own
+    if P >= S and n >= 2 and lo >= L and firm_for:
         v = "Supported (no effect)" if null else "Supported"
     elif P >= L:
         v = "Likely supported"
-    elif family == "pattern" and not null and against >= 2 and beta_prob(against, n) >= S:
-        v = "Contradicted"
-    elif family == "effect" and P <= 1 - S and hi <= 1 - L and against >= 2:
+    elif P <= 1 - S and n >= 2 and hi <= 1 - L and (family == "effect" or against >= 2):
         v = "Contradicted"
     elif P <= 1 - L:
         v = "Likely not"

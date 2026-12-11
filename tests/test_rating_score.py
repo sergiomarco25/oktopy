@@ -15,9 +15,11 @@ COHORTS = {d: d for d in "ABCDEF"}
 
 
 def _tests(zs, n=40):
-    out = {True: "reproduced", False: "contradicted"}
+    def outcome(z):  # the engine's outcomes encode the orientation
+        return "reproduced" if z > 1.96 else "direction_only" if z > 0 else "contradicted" if z < -1.96 \
+            else "not_reproduced"
     return pd.DataFrame([{"claim_id": CLAIM.claim_id, "dataset": d, "variant": "",
-                          "outcome": out[z > 0] if abs(z) > 1.96 else "not_reproduced", "z": z, "p": 1e-4,
+                          "outcome": outcome(z), "z": z, "p": 1e-4,
                           "template_used": "geneset_shift", "role": "cross", "region_match": "same", "n_case": n,
                           "n_ref": n, "n_tests": 1, "d_native": np.nan, "se_native": np.nan, "regions_tested": "R1"}
                          for d, z in zip("ABCDEF", zs)])
@@ -37,6 +39,19 @@ def test_one_dataset_is_likely_not_supported(score):
 def test_consistent_datasets_supported(score):
     out = score([4.0, 3.5, 4.5])
     assert out["verdict"] == "Supported" and out["score_loo_min"] >= 80 and out["n_for"] == 3
+
+
+def test_pooled_without_single_significant_dataset(score):
+    out = score([1.9, 1.8, 1.9, 1.7, 1.8])  # none significant alone, consistent: pooled evidence decides
+    assert out["verdict"] == "Supported" and out["n_for"] == 0
+
+
+def test_pattern_direction_not_detection(score, monkeypatch):
+    monkeypatch.setattr(rating, "EFFECT_T", set())
+    monkeypatch.setattr(rating, "PATTERN_T", {"geneset_shift"})
+    out = score([1.5, 1.2, 1.7, 1.4])  # all point the claimed way, none detected: never "Likely not"
+    assert out["verdict"] == "Likely supported", out["verdict"]
+    assert score([3.0, 2.5, 1.2, 1.4])["verdict"] in ("Likely supported", "Supported")
 
 
 def test_one_outlier_does_not_contradict(score):
