@@ -28,7 +28,8 @@ for a continuous association and its label), and [tests] in config/project.toml:
                  tests each claim in the datasets of the other species, on the counterpart contrast (claims with
                  the contrast "within" keep it; claims whose contrast is not in the table are not testable). Gene
                  symbols match case-insensitively (SPP1 -> Spp1: one-to-one orthologues with the same symbol).
-                 These tests are context only: they go to results/tests/species/, the store's
+                 With `orthology` and `states` (oktopy.orthology) genes go by one-to-one orthologue and states
+                 by their curated counterparts. These tests are context only: they go to results/tests/species/, the store's
                  claim_dataset_species table and the group comparisons (oktopy.groups), never to the rating
   states         true: claims about subpopulations are tested on state labels (oktopy.states, config/states.toml,
                  claims/state_claims.tsv); default false
@@ -926,7 +927,8 @@ def run(mode, ds, part="all", out_dir=None):
                                   ds)
     if mode == "species":  # only the other species' claims, each on its counterpart contrast
         todo = todo[todo.claim_id.isin(other_species)]
-        return _run_species(todo, ds, sig, claims_all, other_species, out_dir)
+        csp = claim_species(list(todo.claim_id), claims_all.paper.to_dict() if "paper" in claims_all else {})
+        return _run_species(todo, ds, sig, claims_all, other_species, out_dir, csp, dataset_species(ds))
     rows = []
     for c in todo.itertuples():
         if c.status != "ok":
@@ -964,9 +966,52 @@ def counterparts(contrast):
     return [] if not v else [v] if isinstance(v, str) else list(v)
 
 
-def _run_species(todo, ds, sig, claims_all, notes, out_dir=None):
+def _gene_spellings(g):
+    g0 = str(g).strip()
+    return [g0, ALIASES.get(g0.upper(), g0), g0.replace("MARCH", "MARCHF") if g0.startswith("MARCH") else g0,
+            g0.replace("SEPT", "SEPTIN") if g0.startswith("SEPT") and not g0.startswith("SEPTIN") else g0]
+
+
+def _species_test(c, ds, sigs, claim, src, dst):
+    """One claim on one counterpart contrast in the other species: genes by orthologue and states by their curated
+    counterpart when [tests.cross_species] names the tables (oktopy.orthology), else as in 0.6.0."""
+    from oktopy import orthology
+    gnote = ""
+    if orthology.enabled():
+        sigs, gnote = orthology.translate_sigs(sigs, src, dst, _gene_spellings)
+    m = None
+    if STATES_ON:
+        from oktopy import states
+        m = states.claim_state(c)
+    cps = orthology.state_counterparts(m[0], src, dst) if m else None
+    if cps is None:  # no state, or no correspondence table: the usual test
+        rs = test_claim(c, ds, sigs, claim)
+        return [{**r, "note": "; ".join(x for x in (r.get("note", ""), gnote) if x)} if gnote else r for r in rs]
+    from oktopy import states
+    st, ref, test = m
+    rcp = [("rest", "same", "", "")] if ref == "rest" else orthology.state_counterparts(ref, src, dst)
+    if not cps or not rcp or not any(x[0] for x in cps) or not any(x[0] for x in rcp):
+        why = next((f"{s}: no counterpart in {dst} ({x[2]}{'; ' + x[3] if x[3] else ''})" for s, xs in
+                    ((st, cps), (ref, rcp)) for x in xs if not x[0]), None) or \
+            f"no {dst} counterpart of state '{st if not cps else ref}' listed (state correspondences)"
+        return [{"template_used": "state_" + test, "outcome": "not_testable", "note": why, "state": st}]
+    out = []
+    for cp, rel, refs, _ in [x for x in cps if x[0]]:
+        for rp, rrel, _, _ in [x for x in rcp if x[0]]:
+            states.OVERRIDE[c.claim_id] = (cp, rp, test)
+            try:
+                rs = test_claim(c, ds, sigs, claim)
+            finally:
+                states.OVERRIDE.pop(c.claim_id, None)
+            snote = f"state {st} -> {cp} ({rel}; {refs})" + (f", {ref} -> {rp} ({rrel})" if ref != "rest" else "")
+            out += [{**r, "state_counterpart": cp, "state_relation": rel,
+                     "note": "; ".join(x for x in (r.get("note", ""), snote, gnote) if x)} for r in rs]
+    return out
+
+
+def _run_species(todo, ds, sig, claims_all, notes, out_dir=None, csp=None, ds_sp=None):
     """`tests species DS`: claims of the other species in DS, on the counterpart contrast. Context only."""
-    rows = []
+    rows, csp = [], csp or {}
     for c in todo.itertuples():
         base = {"claim_id": c.claim_id, "dataset": ds, "claim_contrast": c.contrast, "region_match": c.region_match,
                 "species_note": notes[c.claim_id]}
@@ -977,8 +1022,8 @@ def _run_species(todo, ds, sig, claims_all, notes, out_dir=None):
                          f"no counterpart of contrast '{c.contrast}' in this species ([tests] cross_species)"})
             continue
         # every counterpart the dataset can test (each model is its own test); none testable: the first one's reason
-        per = [(con, test_claim(c._replace(contrast=con), ds, sig[sig.claim_id.eq(c.claim_id)],
-                                claims_all.loc[c.claim_id])) for con in cons]
+        per = [(con, _species_test(c._replace(contrast=con), ds, sig[sig.claim_id.eq(c.claim_id)],
+                                   claims_all.loc[c.claim_id], csp.get(c.claim_id), ds_sp)) for con in cons]
         hit = [(con, rs) for con, rs in per if any(r.get("outcome") != "not_testable" for r in rs)]
         for con, rs in (hit or per[:1]):
             rows += [{**base, "contrast": con, **r} for r in rs]

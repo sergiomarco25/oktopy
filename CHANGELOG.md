@@ -39,6 +39,11 @@
   supported" or "Likely not". One dataset can no longer contradict a claim that the others reproduce. Store columns
   `score`, `score_loo_min`, `score_loo_max`, `score_pivot`, `n_for`, `n_against`; the claim page draws the score
   with its range and bands. Without the switch nothing changes.
+- Cross-species tests by orthology (opt-in, `[tests.cross_species] orthology` and `states`; oktopy.orthology): a
+  claim's genes are translated to the other species by one-to-one orthologue (MGI homology classes; genes with
+  none or several are left out and named in the test's note), never matched by spelling, and a claim about a cell
+  state is tested on the state's curated counterpart (same / equivalent / partial / none, with references), each
+  counterpart apart. Without the keys the species tests are as in 0.6.0.
 - Genes pages from pooled differential expression (opt-in, `[atlas] gene_meta = [contrast, ...]` with
   `gene_meta_labels`): per contrast and cell class the genes up and down across datasets (weighted Stouffer over the
   edgeR tables of every dataset, weighted mean logFC, share of datasets in the same direction, BH FDR per class) as
