@@ -27,6 +27,8 @@ Config:
   [groups]
   by = { species = "species", tissue = "region", assay = "modality" }   # name = column of inventory/datasets.tsv,
                                                                          # "region": the regions each test used
+  # "contrast": the comparison each test used, labelled by [groups.labels.<name>] (mouse models and human
+  # diseases kept apart: model = "contrast" with "bleo" = "bleomycin", "silica" = "silica", "IPF" = "IPF" ...)
   [groups.labels.assay]          # optional, per grouping: regular expression -> label, first match wins
   "Xenium|CosMx" = "imaging panel"
 Output: store tables claim_group (one row per claim x grouping x group) and claim_group_diff (claim x grouping).
@@ -64,6 +66,14 @@ def label(value, rules):
     return v or "not reported"
 
 
+PER_TEST = ("region", "contrast")  # groupings read from each test, not from the dataset
+
+
+def contrast_labels(contrasts, labels):
+    """contrast code -> group label (the grouping's [groups.labels] rules on the code), for a "contrast" grouping."""
+    return {c: label(c, labels) for c in sorted({str(x) for x in contrasts if x is not None and str(x) != "nan"})}
+
+
 def attributes(datasets_tsv, by, labels):
     """dataset -> {grouping: label} from inventory/datasets.tsv (keyed by its dataset, else cohort, column)."""
     t = datasets_tsv.fillna("")
@@ -73,7 +83,7 @@ def attributes(datasets_tsv, by, labels):
         return out
     for _, r in t.iterrows():
         out[str(r[key]).strip()] = {g: label(r.get(col, ""), labels.get(g, [])) for g, col in by.items()
-                                    if col != "region"}
+                                    if col not in PER_TEST}
     return out
 
 
@@ -139,14 +149,16 @@ def pattern(rows, null_claim):
     return "not shown in any"
 
 
-def compute(tests, direction, null_claims, attrs, by, raw_sign_templates, own_species=None, ds_species=None):
+def compute(tests, direction, null_claims, attrs, by, raw_sign_templates, own_species=None, ds_species=None,
+            labels=None):
     """claim_group and claim_group_diff tables.
 
     tests: rows of claim_dataset (and claim_dataset_species), with claim_id, dataset, role, variant, template_used,
     outcome, effect, z, n_case, n_ref, regions_tested (d_native, se_native when present). direction: claim -> claimed
     direction; null_claims: claim ids of no-difference claims; attrs: dataset -> {grouping: label}; by: the groupings
     ({name: column}). own_species / ds_species (optional): claim -> species and dataset -> species, to mark the
-    claim's own species group."""
+    claim's own species group. labels: the [groups.labels] rules, used by a "contrast" grouping (the comparison
+    each test used: bleomycin, silica, a genetic model, IPF, another ILD ... kept apart, not pooled by species)."""
     t = tests[(tests.outcome != "not_testable") & tests.z.notna()].copy()
     if "variant" in t:  # one variant per claim: the main one ("both" or none), else the first that is not "revised"
         v = t.variant.fillna("").replace("both", "")
@@ -161,6 +173,10 @@ def compute(tests, direction, null_claims, attrs, by, raw_sign_templates, own_sp
         for grouping, col in by.items():
             if col == "region":
                 key = c.regions_tested.fillna("").astype(str).replace("", "not reported")
+            elif col == "contrast":
+                rules = (labels or {}).get(grouping, [])
+                key = (c.contrast if "contrast" in c else pd.Series("", index=c.index)).map(
+                    lambda v: label(v, rules) if isinstance(v, str) and v else "not reported")
             else:
                 key = c.dataset.map(lambda d: attrs.get(d, {}).get(grouping, "not reported"))
             rows = []
@@ -205,4 +221,4 @@ def from_store(con, root, cfg_dict, raw_sign_templates):
     attrs = attributes(pd.read_csv(f, sep="\t", dtype=str), by, labels) if f.exists() else {}
     return compute(tests, dict(zip(claims.claim_id, claims.direction)),
                    set(claims.claim_id[claims.null_claim.astype(str).isin(["1", "True", "true"])]), attrs, by,
-                   raw_sign_templates, own_species=dict(zip(claims.claim_id, claims.organisms)))
+                   raw_sign_templates, own_species=dict(zip(claims.claim_id, claims.organisms)), labels=labels)

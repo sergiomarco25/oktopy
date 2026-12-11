@@ -44,7 +44,7 @@ ATLAS = cfg.CONFIG.get("atlas", {})
 TEMPLATE = Path(__file__).with_name("atlas_template.html")
 FIELD_KEYS = ("title", "headline", "lead", "crumb", "disease", "case_label", "scope", "examples", "ask_placeholder",
               "stop_words", "region_groups", "region_group_of", "key_findings", "graph_start", "regions_label",
-              "dataset_kind", "data_note")
+              "dataset_kind", "data_note", "organ")
 
 
 def recs(df, digits=4):
@@ -71,6 +71,8 @@ def read_store(db):
                   analysis_date, notes FROM claim""")
     claims["rank"] = pd.to_numeric(claims["rank"], errors="coerce")
     ds = q("SELECT * FROM dataset")
+    if "year" in ds:  # numpy integers were stored as 8-byte blobs: read them back as numbers
+        ds["year"] = ds.year.map(_year)
     ev = q("""SELECT claim_id c, dataset d, role, variant v, region_match rm, outcome o, effect, z, p,
               n_case nc, n_ref nr, regions_tested reg, classes_tested cls, note FROM claim_dataset""")
     for k in ("effect", "z", "p"):
@@ -101,6 +103,12 @@ def read_store(db):
         ds["staging"] = ds[staging]
     return dict(claims=claims, datasets=ds, evidence=ev, relations=rel, statements=cs, papers=papers, info=info,
                 gene_claims=gene_claims, background=background)
+
+
+def _year(v):
+    if isinstance(v, (bytes, bytearray)):
+        return int.from_bytes(v[:8], "little", signed=True) if len(v) >= 8 else None
+    return v
 
 
 def dataset_label(d, src):
@@ -182,7 +190,29 @@ def data(db, public=False):
         papers=recs(s["papers"]), gene_claims=s["gene_claims"], info={k: str(v) for k, v in s["info"].items()},
         stats=stats(claims, s["datasets"]), cell_order=cells + ["ALL"], field=field(), contrast_labels=contrast_labels(db),
         public=bool(public), links={"question_form": question_form()} if public else {},
-        kg=knowledge_graph(db, public), **species_split(), **synthesis_data(db), **groups_data(db))
+        kg=knowledge_graph(db, public), **species_split(), **synthesis_data(db), **groups_data(db),
+        **umaps_data(s["datasets"]))
+
+
+def umaps_data(datasets, n=3000):
+    """Embeddings of the datasets (results/umaps/<dataset>.json, e.g. from a project's umap script), thinned to n points
+    each for the page; none: nothing added. Keys: classes, authors, disease, x, y (0..1000), c, a, d (indices)."""
+    d = cfg.RESULTS / "umaps"
+    if not d.is_dir():
+        return {}
+    out = {}
+    for ds in datasets.dataset:
+        f = d / f"{ds}.json"
+        if not f.exists():
+            continue
+        u = json.loads(f.read_text())
+        k = len(u["x"])
+        step = max(1, -(-k // n))
+        keep = range(0, k, step)
+        out[ds] = {"classes": u["classes"], "authors": u.get("authors", []), "disease": u.get("disease", []),
+                   "source": u.get("source", ""), "n_cells_total": u.get("n_cells_total", k),
+                   **{key: [u[key][i] for i in keep] for key in ("x", "y", "c", "a", "d") if key in u}}
+    return {"umaps": out} if out else {}
 
 
 def species_split():
@@ -231,9 +261,22 @@ def groups_data(db):
     s = groups.settings(cfg.CONFIG)
     if s is not None:
         f = cfg.REPO / "inventory" / "datasets.tsv"
-        out["by"] = list(s[0])
+        out["by"] = dict(s[0])  # grouping name -> column ("region" = the regions each test used)
         attrs = groups.attributes(pd.read_csv(f, sep="\t", dtype=str), *s) if f.exists() else {}
         out["attrs"] = {d: a for d, a in attrs.items() if d in in_store}
+        per_test = [k for k, col in s[0].items() if col == "contrast"]
+        if per_test:  # a "contrast" grouping: each test's comparison and its group label (mouse models kept apart)
+            con = sqlite3.connect(db)
+            t = pd.read_sql("SELECT DISTINCT claim_id c, dataset d, contrast FROM claim_dataset", con)
+            cons = set(t.contrast.dropna())
+            if "claim_dataset_species" in have:
+                cons |= set(pd.read_sql("SELECT DISTINCT contrast FROM claim_dataset_species", con).contrast.dropna())
+            con.close()
+            ev = {}
+            for r in t.dropna(subset=["contrast"]).itertuples():
+                ev.setdefault(r.c, {})[r.d] = r.contrast
+            out["ev_contrast"] = ev
+            out["contrast_labels"] = {k: groups.contrast_labels(cons, s[1].get(k, [])) for k in per_test}
     return {"groups": out} if out else {}
 
 
@@ -276,6 +319,8 @@ def main(argv=None):
     tpl = ROOT / ATLAS["template"] if ATLAS.get("template") else TEMPLATE
     default = ATLAS.get("out", "reports/atlas.html")
     out = Path(a.out) if a.out else ROOT / (default.replace(".html", "_public.html") if a.public else default)
+    if (out.parent / "papers" / "index.html").exists():  # oktopy manuscripts: the annotated papers beside the page
+        d["papers_href"] = "papers/index.html"
     write(render(d, tpl), out, artifact=not a.public)
     print(f"{out} ({out.stat().st_size / 1e6:.1f} MB): {len(d['claims'])} claims, {len(d['datasets'])} datasets, "
           f"{len(d['evidence'])} tests, {len(d['kg']['nodes'])} graph nodes")
