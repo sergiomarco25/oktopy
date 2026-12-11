@@ -72,7 +72,10 @@ def read_store(db):
     knowledge from a claim store."""
     con = sqlite3.connect(db)
     q = lambda s: pd.read_sql(s, con)  # noqa: E731
-    rob = ", robustness" if "robustness" in [r[1] for r in con.execute("PRAGMA table_info('claim')")] else ""
+    ccols = [r[1] for r in con.execute("PRAGMA table_info('claim')")]
+    rob = ", robustness" if "robustness" in ccols else ""
+    if "score" in ccols:  # rules 3.0.0 ([rating] scheme = "score"): the support score and its leave-one-out range
+        rob += ", score, score_loo_min, score_loo_max, score_pivot, n_for, n_against"
     claims = q(f"""SELECT claim_id id, paper, source_dataset ds, statement, quote, location, organisms, organism_ids,
                   organism_note, sample_type, region_asserted, regions, region_ids, region_groups, cell_types,
                   cell_type_ids, cell_state, assay, assay_id, subject_kind, subject, predicate, direction, contrast,

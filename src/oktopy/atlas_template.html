@@ -1350,10 +1350,10 @@ function scoreBlock(c) {
     ${isFinite(lo) && isFinite(hi) && hi > lo ? `<rect x="${x(lo)}" y="6" width="${Math.max(1, x(hi) - x(lo))}" height="16" fill="none" stroke="var(--ink)" stroke-dasharray="2 2"/>` : ""}
     <path d="M${x(S)} 4 l5 -4 h-10z" transform="translate(0 2)" fill="var(--ink)"/><line x1="${x(S)}" x2="${x(S)}" y1="6" y2="22" stroke="var(--ink)" stroke-width="2"/>
     ${[0, 5, 20, 80, 95, 100].map(v => `<text x="${x(v)}" y="34" font-size="9.5" text-anchor="middle" fill="var(--muted)">${v}</text>`).join("")}</svg>`;
-  const what = c.null_claim == 1 || c.null_claim === "True" ? "that there is no meaningful difference, as the claim says" : "that the effect goes the way the claim says";
+  const what = c.family === "pattern" ? "that most datasets point the way the claim says" : c.null_claim == 1 || c.null_claim === "True" ? "that there is no meaningful difference, as the claim says" : "that the effect goes the way the claim says";
   return `<div class="scorebox"><div class="scorenum">${Math.round(S)}<small>/100</small></div><div>${svg}
   <div class="sub">Support score: the probability, pooling every dataset's test, ${what}. ${isFinite(lo) && hi > lo ? `Leaving out any one dataset it stays between ${Math.round(lo)} and ${Math.round(hi)}${c.score_pivot ? ` (most sensitive to ${esc(c.score_pivot)})` : ""}. ` : "One dataset only. "}${c.n_for} dataset${c.n_for == 1 ? "" : "s"} reproduce it, ${c.n_against} go${c.n_against == 1 ? "es" : ""} against it.
-  Supported: ≥ 95 with at least two datasets and ≥ 80 whichever dataset is left out; likely: ≥ 80; contradicted and likely not: the mirror. One dataset alone never decides a verdict.</div></div></div>`;
+  Supported: ≥ 95 with at least two datasets and ≥ 80 whichever dataset is left out (detection claims: two datasets detect it); likely: ≥ 80; contradicted and likely not: the mirror. One dataset alone never decides a verdict.</div></div></div>`;
 }
 function ratingPanel(c) {
   if (!c.verdict) return "";

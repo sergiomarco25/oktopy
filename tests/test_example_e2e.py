@@ -103,6 +103,9 @@ def _smoke_atlas(page, tmp_path):
                                               "method": "m", "notes": "n"}}}
     d["untested"] = {d["claims"][-1]["id"]: ["design", "a reason"]}
     d["field"]["noun"] = "review"
+    for c, (v, sc) in zip(d["claims"], [("Likely supported", 88.0), ("Likely not", 12.0), ("Supported", 99.0)]):
+        c.update(verdict=v, score=sc, score_loo_min=sc - 5, score_loo_max=min(100, sc + 1), score_pivot=dss[0],
+                 n_for=1, n_against=0)  # rules 3.0.0 claims: the score block and the new verdicts on every page
     cls0 = next((x["cell_class"] for x in d.get("comp", []) if x.get("cell_class")), "ALL")
     d["genes_cols"] = {"gene": ["G1", "G1", "G2", "g2"], "cell_class": ["ALL", cls0, "ALL", "ALL"],
                        "con": ["a", "a", "a", "b"], "est": [1.0, -0.5, -2.0, 1.5], "fdr": [0.01, 0.2, 0.001, 0.03],
