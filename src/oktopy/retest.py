@@ -933,7 +933,9 @@ def run(mode, ds, part="all", out_dir=None):
     if DESIGNS_ON:  # claims with a curated design here are tested whatever their context's status
         from oktopy import designs
         designed = designs.claims_for(ds)
-    if mode in ("cross", "species"):  # retarget regions to this dataset; skip claims that are not testable anywhere
+    if mode == "regions":  # [rating] region_scope: every claim, own data included, in each other region singly
+        todo = ctx.copy()
+    if mode in ("cross", "species", "regions"):  # retarget regions to this dataset; skip claims not testable anywhere
         have = set(pd.read_csv(H / f"{ds}_donors.tsv", sep="\t").region.astype(str))
         # a claim whose own dataset is not harmonised here ("no dataset") is still tested in every other dataset
         todo = todo[todo.status.isin(["ok", "no dataset"]) | todo.claim_id.isin(designed)].assign(status="ok")
@@ -942,6 +944,8 @@ def run(mode, ds, part="all", out_dir=None):
         todo["regions"], todo["region_match"] = reg.str[0].str.join(";"), reg.str[1]
     other_species = species_notes(list(todo.claim_id), claims_all.paper.to_dict() if "paper" in claims_all else {},
                                   ds)
+    if mode == "regions":
+        return _run_regions(todo, ds, sig, claims_all, other_species, have, out_dir)
     if mode == "species":  # only the other species' claims, each on its counterpart contrast
         todo = todo[todo.claim_id.isin(other_species)]
         csp = claim_species(list(todo.claim_id), claims_all.paper.to_dict() if "paper" in claims_all else {})
@@ -963,6 +967,38 @@ def run(mode, ds, part="all", out_dir=None):
     df = pd.DataFrame(rows, columns=None if rows else ["claim_id", "dataset", "outcome"])
     df.to_csv(out / f"{ds}.tsv", sep="\t", index=False)
     print(ds, mode, len(df), "rows")
+    if len(df):
+        print(df.outcome.value_counts().to_string())
+    return df
+
+
+def _run_regions(todo, ds, sig, claims_all, other_species, have, out_dir=None):
+    """`tests regions DS` ([rating] region_scope = "claimed"): each claim that names a region, tested in every other
+    region of a dataset that samples several, one region at a time, on the claim's own contrast. A single-region
+    dataset is not tested again (its cross test is already that region's). The rating keeps these tests out of the
+    claim's own rating and rates the claim again per other region (oktopy.rating scope_ratings)."""
+    from oktopy.contexts import REGION_MAP
+    rows = []
+    if len(have) >= 2:
+        for c in todo.itertuples():
+            if c.claim_id in other_species or c.status != "ok" or c.test_template == "genetic_enrichment":
+                continue  # genetic claims are about genes' heritability, not a region's tissue
+            reg = claims_all.region.get(c.claim_id)
+            reg = [r for r in (reg if isinstance(reg, list) else [reg]) if r and isinstance(r, str)]
+            if not reg or "multiple" in reg:
+                continue  # no claimed region: every region is in scope
+            want = set().union(*[REGION_MAP.get(r, set()) for r in reg])
+            role = "source" if c.dataset == ds else "replication"
+            for region in sorted(have - want):
+                for r in test_claim(c._replace(regions=region), ds, sig[sig.claim_id.eq(c.claim_id)],
+                                    claims_all.loc[c.claim_id]):
+                    rows.append({"claim_id": c.claim_id, "dataset": ds, "role": role, "contrast": c.contrast,
+                                 "region_match": "other", "target_region": region, **r})
+    out = (RES / "tests" if out_dir is None else type(RES)(out_dir)) / "regions"
+    out.mkdir(parents=True, exist_ok=True)
+    df = pd.DataFrame(rows, columns=None if rows else ["claim_id", "dataset", "role", "target_region", "outcome"])
+    df.to_csv(out / f"{ds}.tsv", sep="\t", index=False)
+    print(ds, "regions", len(df), "rows" + ("" if len(have) >= 2 else " (one region: its cross test covers it)"))
     if len(df):
         print(df.outcome.value_counts().to_string())
     return df
@@ -1056,6 +1092,9 @@ def _run_species(todo, ds, sig, claims_all, notes, out_dir=None, csp=None, ds_sp
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if len(argv) == 2 and argv[0] == "regions":
+        run("regions", argv[1])
+        return 0
     if len(argv) == 2 and argv[0] == "species":
         if not (MATCH_SPECIES and CROSS_SPECIES):
             print("tests species: needs [tests] match_species = true and [tests] cross_species in config/project.toml")
@@ -1064,7 +1103,7 @@ def main(argv=None):
         return 0
     if len(argv) not in (2, 3) or argv[0] not in ("internal", "cross") or (len(argv) == 3 and
                                                                             argv[2] not in ("gwas", "nogwas", "all")):
-        print("usage: tests internal|cross DATASET [gwas|nogwas];  tests species DATASET")
+        print("usage: tests internal|cross DATASET [gwas|nogwas];  tests species DATASET;  tests regions DATASET")
         return 2
     run(argv[0], argv[1], argv[2] if len(argv) == 3 else "all")
     return 0

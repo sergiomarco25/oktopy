@@ -157,6 +157,13 @@ METHOD_NAMES = {"limma_voom": "limma-voom", "deseq2": "DESeq2", "wilcoxon": "Wil
 AGREE = {}  # claim id -> agreement rows that count (filled by load_agreement)
 # subpopulation tests ([tests] states = true, oktopy.states): a test on transferred state labels is indirect evidence
 STATES = bool(cfg.CONFIG.get("tests", {}).get("states", False))
+# [rating] region_scope = "claimed" (opt-in): a claim that names a region is rated on its tests in that region only;
+# its tests in other regions (`oktopy tests regions`, and cross tests of datasets without the region) are rated apart,
+# one rating per other region, to show whether the claim extends beyond the region it was made for. The default,
+# "pooled", keeps every region in the claim's rating, other regions counting as indirect evidence.
+REGION_SCOPE = str(cfg.RATING.get("region_scope", "pooled"))
+# [rating] region_targets = { label = [dataset regions] }: dataset regions rated together as one other region
+REGION_TARGETS = {d: lab for lab, ds in (cfg.RATING.get("region_targets", {}) or {}).items() for d in ds}
 
 
 def load_agreement(path=None):
@@ -503,6 +510,83 @@ BACKGROUND = {}  # claim id -> reference-knowledge record that directly supports
 
 SPECIES_COLS = ["claim_id", "target", "family", "verdict", "certainty", "k_tests", "k_cohorts", "score",
                 "score_loo_min", "score_loo_max", "score_pivot", "n_for", "n_against", "est", "lo", "hi", "reasons"]
+SCOPE_COLS = ["claim_id", "facet"] + SPECIES_COLS[1:]  # claim_rating_scope.tsv: facet "region" or "species"
+EXTENDS = ("Supported", "Likely supported", "Supported (no effect)")
+NOT_EXTENDS = ("Contradicted", "Likely not", "No effect")
+
+
+def _merge_n_tests(t, sub, extra=()):
+    """n_tests (and extra columns) from the engine outputs results/tests/<sub>/*.tsv, merged on the test's keys."""
+    fs = sorted((cfg.RESULTS / "tests" / sub).glob("*.tsv"))
+    keys = ["claim_id", "dataset", "variant", "contrast"] + (["target_region"] if sub == "regions" else [])
+    cols = set(keys) | {"n_tests", *extra}
+    if not fs:
+        t["n_tests"] = np.nan
+        return t
+    raw = pd.concat([pd.read_csv(f, sep="\t", usecols=lambda c: c in cols) for f in fs], ignore_index=True)
+    for k in keys:
+        if k not in raw:
+            raw[k] = np.nan
+    raw["variant"] = raw["variant"].astype(object)
+    t["variant"] = t["variant"].astype(object)
+    raw = raw.drop_duplicates(keys)
+    return t.drop(columns=[c for c in ("n_tests", *extra) if c in t]).merge(raw, on=keys, how="left")
+
+
+def load_region_tests():
+    """The other regions' tests of the store (claim_dataset_region, `oktopy tests regions`), or None."""
+    con = sqlite3.connect(DB)
+    have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    t = pd.read_sql("SELECT * FROM claim_dataset_region", con) if "claim_dataset_region" in have else None
+    con.close()
+    if t is None or t.empty:
+        return None
+    for c in ("z", "p", "effect", "n_case", "n_ref", "d_native", "se_native"):
+        t[c] = pd.to_numeric(t[c], errors="coerce") if c in t else np.nan
+    return _merge_n_tests(t, "regions")
+
+
+def region_scope_split(claims, tests):
+    """[rating] region_scope = "claimed": the tests a claim's own rating reads (the source dataset's and those in the
+    claimed region), and the claims tested only outside it (claim id -> the regions they were tested in)."""
+    if REGION_SCOPE != "claimed":
+        return tests, {}
+    other = tests.role.ne("source") & tests.region_match.astype(str).eq("other")
+    inf = tests.outcome.isin(["reproduced", "direction_only", "not_reproduced", "contradicted"]) & tests.z.notna()
+    own = tests[~other]
+    has_own = set(own[inf[~other]].claim_id)
+    elsewhere = {cid: sorted({x for v in g.regions_tested.dropna() for x in str(v).split(";") if x})
+                 for cid, g in tests[other & inf].groupby("claim_id") if cid not in has_own}
+    return own, elsewhere
+
+
+def region_ratings(claims, cohort_of, cov, tests):
+    """Each claim rated again in every other region it was tested in, one rating per region (or per
+    [rating] region_targets label). The tests: `oktopy tests regions` (each region of a multi-region dataset singly)
+    and the cross tests of single-region datasets outside the claimed region. Never part of the claim's own rating."""
+    if REGION_SCOPE != "claimed":
+        return None
+    single = tests[tests.role.ne("source") & tests.region_match.astype(str).eq("other")
+                   & ~tests.regions_tested.astype(str).str.contains(";") & tests.regions_tested.notna()]
+    parts = [single.assign(target_region=single.regions_tested.astype(str))]
+    rt = load_region_tests()
+    if rt is not None:
+        parts.append(rt)
+    t = pd.concat(parts, ignore_index=True)
+    if t.empty:
+        return None
+    t["target"] = t.target_region.astype(str).map(lambda r: REGION_TARGETS.get(r, r))
+    t["region_match"] = "same"  # direct evidence for the region rated (no other-region flag)
+    rows = []
+    by = dict(tuple(t.groupby("claim_id")))
+    for c in claims.itertuples():
+        for target, sub in by.get(c.claim_id, t.iloc[:0]).groupby("target"):
+            r, _ = rate_claim(c, pick_variant(sub), cohort_of, cov)
+            if r["verdict"] == "Untested":
+                continue
+            r["target"], r["facet"] = target, "region"
+            rows.append({k: r.get(k, np.nan) for k in SCOPE_COLS})
+    return pd.DataFrame(rows, columns=SCOPE_COLS)
 
 
 def load_species_tests():
@@ -515,18 +599,7 @@ def load_species_tests():
         return None
     for c in ("z", "p", "effect", "n_case", "n_ref", "d_native", "se_native"):
         t[c] = pd.to_numeric(t[c], errors="coerce") if c in t else np.nan
-    fs = sorted((cfg.RESULTS / "tests" / "species").glob("*.tsv"))
-    if fs:  # n_tests and the state counterpart's relation are in the engine outputs
-        raw = pd.concat([pd.read_csv(f, sep="\t", usecols=lambda c: c in (
-            "claim_id", "dataset", "variant", "contrast", "n_tests", "state_relation")) for f in fs], ignore_index=True)
-        raw["variant"] = raw.get("variant", pd.Series(index=raw.index, dtype=object)).astype(object)
-        t["variant"] = t["variant"].astype(object)
-        raw = raw.drop_duplicates(["claim_id", "dataset", "variant", "contrast"])
-        t = t.drop(columns=[c for c in ("n_tests", "state_relation") if c in t]).merge(
-            raw, on=["claim_id", "dataset", "variant", "contrast"], how="left")
-    else:
-        t["n_tests"] = np.nan
-    return t
+    return _merge_n_tests(t, "species", ("state_relation",))
 
 
 def species_ratings(claims, cohort_of, cov):
@@ -556,9 +629,9 @@ def species_ratings(claims, cohort_of, cov):
             r, _ = rate_claim(c, pick_variant(sub), cohort_of, cov)  # one test per dataset and target
             if r["verdict"] == "Untested":
                 continue
-            r["target"] = target
-            rows.append({k: r.get(k, np.nan) for k in SPECIES_COLS})
-    return pd.DataFrame(rows, columns=SPECIES_COLS)
+            r["target"], r["facet"] = target, "species"
+            rows.append({k: r.get(k, np.nan) for k in SCOPE_COLS})
+    return pd.DataFrame(rows, columns=SCOPE_COLS)
 
 
 def main():
@@ -578,14 +651,27 @@ def main():
     if ROBUSTNESS:
         load_agreement()
     cohort_of = ds.set_index("dataset").cohort.to_dict()
+    tests_all = tests
+    tests, elsewhere = region_scope_split(claims, tests)
     tests = pick_variant(tests)
     by = dict(tuple(tests.groupby("claim_id")))
     rows, per_test = [], []
     for c in claims.itertuples():
         r, ft = rate_claim(c, by.get(c.claim_id, tests.iloc[:0]), cohort_of, cov)
+        if r["verdict"] == "Untested" and c.claim_id in elsewhere:
+            r["reasons"] = (f"not tested in the claimed region ({str(c.regions).replace(';', ', ')}); tested in "
+                            f"{', '.join(elsewhere[c.claim_id])}, rated apart")
         rows.append(r)
         per_test += ft
     rt = pd.DataFrame(rows)
+    scope = [x for x in (region_ratings(claims, cohort_of, cov, tests_all), species_ratings(claims, cohort_of, cov))
+             if x is not None]
+    scope = pd.concat(scope, ignore_index=True) if scope else None
+    if scope is not None:  # where the claim holds beyond its own scope (other regions, other species)
+        ext = scope[scope.verdict.isin(EXTENDS)].groupby("claim_id").target.agg(lambda v: "; ".join(sorted(v)))
+        nxt = scope[scope.verdict.isin(NOT_EXTENDS)].groupby("claim_id").target.agg(lambda v: "; ".join(sorted(v)))
+        rt["extends_to"] = rt.claim_id.map(ext).fillna("")
+        rt["not_extends_to"] = rt.claim_id.map(nxt).fillna("")
     rt["old_tier"] = rt.claim_id.map(old)
     rt["rating"] = rt.verdict + ", " + rt.certainty.str.lower() + " certainty"
     # the rules a project's rows record: 2.2.0 with subpopulation tests (their transferred-label flag), 2.1.1 with the
@@ -596,10 +682,9 @@ def main():
     rt.round(4).to_csv(OUT / "claim_rating.tsv", sep="\t", index=False)
     (pd.concat(per_test).round(4) if per_test else pd.DataFrame(columns=["claim_id", "dataset"])).to_csv(
         OUT / "rating_tests.tsv", sep="\t", index=False)
-    sp = species_ratings(claims, cohort_of, cov)
-    if sp is not None:  # kept apart from claim_rating.tsv; the store loads it as claim_rating_species
-        sp.round(4).to_csv(OUT / "claim_rating_species.tsv", sep="\t", index=False)
-        print("other species:", sp.groupby("target").verdict.value_counts().to_string(), "\n")
+    if scope is not None:  # kept apart from claim_rating.tsv; the store loads it as claim_rating_scope
+        scope.round(4).to_csv(OUT / "claim_rating_scope.tsv", sep="\t", index=False)
+        print("beyond the claim's scope:", scope.groupby(["facet", "target"]).verdict.value_counts().to_string(), "\n")
     xt = pd.crosstab(rt.old_tier, [rt.verdict, rt.certainty])
     xt.to_csv(OUT / "rating_vs_tiers.tsv", sep="\t")
     print(rt.verdict.value_counts().to_string(), "\n")

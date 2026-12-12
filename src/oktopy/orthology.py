@@ -35,7 +35,10 @@ def _path(key):
     if not v:
         return None
     p = Path(v)
-    return p if p.is_absolute() else ROOT / p
+    if p.is_absolute():
+        return p
+    # relative to the repository; a path that exists only under the project's raw data folder resolves there
+    return ROOT / p if (ROOT / p).exists() or not (cfg.RAW / p).exists() else cfg.RAW / p
 
 
 def enabled():

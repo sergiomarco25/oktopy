@@ -370,10 +370,19 @@ def groups_data(db):
         for k in ("effect", "z", "p"):
             t[k] = pd.to_numeric(t[k], errors="coerce")
         out["species_tests"] = recs(t)
-    if "claim_rating_species" in have:  # the support score's rating in the other species, one per target model
-        out["species_rating"] = recs(pd.read_sql("""SELECT claim_id c, target, family, verdict, certainty, k_tests k,
-                                     score, score_loo_min lmin, score_loo_max lmax, n_for, n_against
-                                     FROM claim_rating_species""", con))
+    if "claim_rating_scope" in have:  # ratings beyond the claim's scope: per other region and per other species
+        sc = pd.read_sql("""SELECT claim_id c, facet, target, family, verdict, certainty, k_tests k, score,
+                            score_loo_min lmin, score_loo_max lmax, n_for, n_against FROM claim_rating_scope""", con)
+        out["species_rating"] = recs(sc[sc.facet.eq("species")].drop(columns="facet"))
+        out["region_rating"] = recs(sc[sc.facet.eq("region")].drop(columns="facet"))
+    if "claim_dataset_region" in have:  # [rating] region_scope = "claimed": the claim's own rating is in its region
+        out["region_scope"] = True
+        t = pd.read_sql("""SELECT claim_id c, dataset d, role, variant v, target_region tr, outcome o, effect, z, p,
+                         n_case nc, n_ref nr, regions_tested reg, classes_tested cls, note FROM claim_dataset_region""",
+                        con)
+        for k in ("effect", "z", "p"):
+            t[k] = pd.to_numeric(t[k], errors="coerce")
+        out["region_tests"] = recs(t[t.d.isin(in_store)])
     if "claim_group" in have:
         out["group"] = recs(pd.read_sql("SELECT * FROM claim_group", con))
         out["diff"] = recs(pd.read_sql("SELECT * FROM claim_group_diff", con))

@@ -2,9 +2,23 @@
 
 ## Unreleased (0.7.0)
 
+- Contrasts: a numeric range on any unit column (`age = {min = 0.5}`), for model ages and other numbers; before,
+  only the stage took a range.
+- Claimed-region rating (opt-in, `[rating] region_scope = "claimed"`): a claim that names a region is rated on its
+  tests in that region only, and rated again in each other region it was tested in, one rating per region
+  (`[rating] region_targets` groups dataset regions), to show whether it extends beyond the region it was made for.
+  New `oktopy tests regions DATASET` tests each claim in every other region of a multi-region dataset, one region at
+  a time (`results/tests/regions/`, store table `claim_dataset_region`). The claim rating gains `extends_to` and
+  `not_extends_to`; the page shows a "Beyond the claim's scope" card (per other region, with its tests, and per
+  other species), tags in the claims matrix and on paper cards, and other-region tests as hatched cells.
+  Without the switch nothing changes.
+- DE cache: paired units. A unit table with a `pair` column (e.g. the animal whose lesioned and intact hemispheres
+  are two units; a donor-level extra of config/harmonise.toml) is fitted within pairs (`~ pair + group`) on the
+  pairs holding one case and one reference unit (>= 3 pairs). Units without the column are fitted as before. The
+  shuffled-label calibration and the multiverse DE methods use the same paired design.
 - Other-species rating (with `[rating] scheme = "score"` and `[tests] cross_species`): each claim is rated again on
-  its tests in the other species, one support score and verdict per target model (`claim_rating_species.tsv`, store
-  table `claim_rating_species`), kept apart from the claim's own rating; a partial state counterpart counts as
+  its tests in the other species, one support score and verdict per target model (`claim_rating_scope.tsv`, facet
+  `species`, store table `claim_rating_scope`), kept apart from the claim's own rating; a partial state counterpart counts as
   indirect evidence. The page shows these ratings under the claim's rating, in the claims matrix and on paper
   cards, and the other-species tests as hatched cells of the matrix. The store keeps `state_counterpart` and
   `state_relation` of each other-species test.

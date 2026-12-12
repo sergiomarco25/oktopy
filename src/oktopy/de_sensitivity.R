@@ -49,6 +49,16 @@ stage_of <- function(u) {  # as oktopy.contrasts.stage_value
 }
 
 design_for <- function(u, term) {
+  # paired units: the design of the DE cache (~ pair + group on complete case/reference pairs, >= 3 pairs)
+  if (term == "group" && "pair" %in% names(u) && any(!is.na(u$pair) & nzchar(u$pair))) {
+    ok <- tapply(as.character(u$group), u$pair, function(x) length(x) == 2 && length(unique(x)) == 2)
+    sel <- !is.na(u$pair) & u$pair %in% names(ok)[ok]
+    if (sum(ok) < 3) return(NULL)
+    u <- u[sel]; u$pair <- factor(u$pair)
+    design <- model.matrix(~ pair + group, data = u)
+    if (qr(design)$rank < ncol(design) || nrow(design) - ncol(design) < 2) return(NULL)
+    return(list(design = design, covs = "pair", u = u, sel = sel))
+  }
   covs <- c()
   if (all(!is.na(suppressWarnings(as.numeric(u$age)))) && sd(as.numeric(u$age)) > 0) { u$age_s <- scl(as.numeric(u$age)); covs <- c(covs, "age_s") }
   if (all(u$sex %in% c("M", "F")) && length(unique(u$sex)) > 1) { u$sex <- factor(u$sex); covs <- c(covs, "sex") }
@@ -83,6 +93,7 @@ fit_method <- function(counts, u, term, s = NULL) {
   d <- design_for(u, term)
   if (is.null(d)) return(NULL)
   design <- d$design
+  if (!is.null(d$sel)) counts <- counts[, d$sel, drop = FALSE]
   y <- DGEList(counts); keep <- filterByExpr(y, design)
   if (sum(keep) < 50) return(NULL)
   y <- calcNormFactors(y[keep, , keep.lib.sizes = FALSE])

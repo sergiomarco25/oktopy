@@ -174,6 +174,18 @@ verdict must survive the loss of any one dataset. Store columns: `score`, `score
 (`oktopy tests species`: genes by one-to-one orthologue, cell states by their curated counterpart), one rating per
 target model (the test's comparison, labelled by the `[groups]` "contrast" grouping, so mouse models stay apart),
 by the same rules and certainty domains; a test of a counterpart state that only partly matches the claim's state is
-indirect evidence. These ratings go to `claim_rating_species.tsv` (store table `claim_rating_species`) and are shown
-beside the claim's own rating; they never change it.
+indirect evidence. These ratings go to `claim_rating_scope.tsv` (facet `species`; store table `claim_rating_scope`)
+and are shown beside the claim's own rating; they never change it.
+
+**Claimed region** (`[rating] region_scope = "claimed"`, either scheme). A claim that names a region is rated on its
+tests in that region only (the `[region_map]` regions of the claim's region, and its source dataset's test); the
+default, `"pooled"`, keeps tests in other regions in the claim's rating as indirect evidence (section 4). A claim
+tested only outside its region is Untested in its own scope, with the regions it was tested in named. Its tests in
+other regions are rated apart, one rating per other region (`[rating] region_targets` names dataset regions to rate
+together), by the same rules and certainty domains, without the other-region flag since the region rated is the one
+tested: `oktopy tests regions DATASET` tests each claim in every other region of a dataset that samples several, one
+region at a time, on the claim's own comparison; a single-region dataset's cross test is already its region's. These
+ratings go to `claim_rating_scope.tsv` (facet `region`). The claim rating lists where the claim holds beyond its
+scope (`extends_to`: Supported, Likely supported or Supported (no effect) in another region or species) and where it
+does not (`not_extends_to`: Contradicted, Likely not or No effect).
 

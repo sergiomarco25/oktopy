@@ -92,8 +92,39 @@ def test_other_species_rated_apart_per_model(monkeypatch):
         "bleo": "mouse: bleomycin", "silica": "mouse: silica"}}}})
     claims = pd.DataFrame([vars(CLAIM)])
     out = rating.species_ratings(claims, COHORTS, pd.Series(dtype=object)).set_index("target")
-    assert set(out.index) == {"mouse: bleomycin", "mouse: silica"}
+    assert set(out.index) == {"mouse: bleomycin", "mouse: silica"} and set(out.facet) == {"species"}
     assert out.loc["mouse: bleomycin", "verdict"] == "Supported" and out.loc["mouse: bleomycin", "k_tests"] == 3
     assert out.loc["mouse: silica", "verdict"] in ("Contradicted", "Likely not")
     monkeypatch.setattr(rating, "SCHEME", "interval")
     assert rating.species_ratings(claims, COHORTS, pd.Series(dtype=object)) is None
+
+
+def test_region_scope_claimed(monkeypatch):
+    """[rating] region_scope = "claimed": a putamen claim is rated on its putamen tests only; its tests elsewhere
+    are rated per other region (each region of a multi-region dataset singly), never in the claim's own rating."""
+    monkeypatch.setattr(rating, "SCHEME", "score")
+    monkeypatch.setattr(rating, "REGION_SCOPE", "claimed")
+    monkeypatch.setattr(rating, "REGION_TARGETS", {"DLPFC": "PFC"})
+    claim = SimpleNamespace(**{**vars(CLAIM), "regions": "putamen"})
+    claims = pd.DataFrame([vars(claim)])
+    t = _tests([4.0, 3.5, -4.0, -3.0, -3.5])
+    t["region_match"] = ["same", "same", "other", "other", "other"]
+    t["regions_tested"] = ["putamen", "putamen", "SN", "SN", "PFC;SN"]  # E: two regions pooled, left out
+    own, elsewhere = rating.region_scope_split(claims, t)
+    assert set(own.dataset) == {"A", "B"} and not elsewhere
+    # E samples PFC (as DLPFC) and SN: its per-region tests come from `oktopy tests regions`
+    rt = _tests([1.0, 1.0, 1.0, 1.0, -3.2, 3.1]).iloc[4:].assign(target_region=["SN", "DLPFC"], region_match="other")
+    rt["dataset"] = ["E", "E"]
+    monkeypatch.setattr(rating, "load_region_tests", lambda: rt)
+    out = rating.region_ratings(claims, COHORTS, pd.Series(dtype=object), t).set_index("target")
+    assert set(out.index) == {"SN", "PFC"} and set(out.facet) == {"region"}
+    assert out.loc["SN", "k_tests"] == 3 and out.loc["SN", "verdict"] in ("Contradicted", "Likely not")
+    assert out.loc["PFC", "k_tests"] == 1 and out.loc["PFC", "verdict"] == "Likely supported"
+    r, _ = rating.rate_claim(claim, rating.pick_variant(own), COHORTS, pd.Series(dtype=object))
+    assert r["k_tests"] == 2 and "other region" not in r["reasons"]
+    # only other-region tests: Untested in its own scope, the regions it was tested in named
+    _, elsewhere = rating.region_scope_split(claims, t[t.region_match.eq("other")])
+    assert elsewhere == {"x-C01": ["PFC", "SN"]}
+    monkeypatch.setattr(rating, "REGION_SCOPE", "pooled")
+    assert rating.region_ratings(claims, COHORTS, pd.Series(dtype=object), t) is None
+    assert len(rating.region_scope_split(claims, t)[0]) == 5
