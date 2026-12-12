@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (0.7.0)
+## 0.7.0 (2026-12-12)
 
 - Contrasts: a numeric range on any unit column (`age = {min = 0.5}`), for model ages and other numbers; before,
   only the stage took a range.
