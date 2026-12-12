@@ -1,6 +1,43 @@
 # Changelog
 
-## Unreleased (0.7.0)
+## 0.7.0 (2026-12-12)
+
+- Contrasts: a numeric range on any unit column (`age = {min = 0.5}`), for model ages and other numbers; before,
+  only the stage took a range.
+- Claimed-region rating (opt-in, `[rating] region_scope = "claimed"`): a claim that names a region is rated on its
+  tests in that region only, and rated again in each other region it was tested in, one rating per region
+  (`[rating] region_targets` groups dataset regions), to show whether it extends beyond the region it was made for.
+  New `oktopy tests regions DATASET` tests each claim in every other region of a multi-region dataset, one region at
+  a time (`results/tests/regions/`, store table `claim_dataset_region`). The claim rating gains `extends_to` and
+  `not_extends_to`; the page shows a "Beyond the claim's scope" card (per other region, with its tests, and per
+  other species), tags in the claims matrix and on paper cards, and other-region tests as hatched cells.
+  Without the switch nothing changes.
+- DE cache: paired units. A unit table with a `pair` column (e.g. the animal whose lesioned and intact hemispheres
+  are two units; a donor-level extra of config/harmonise.toml) is fitted within pairs (`~ pair + group`) on the
+  pairs holding one case and one reference unit (>= 3 pairs). Units without the column are fitted as before. The
+  shuffled-label calibration and the multiverse DE methods use the same paired design.
+- Other-species rating (with `[rating] scheme = "score"` and `[tests] cross_species`): each claim is rated again on
+  its tests in the other species, one support score and verdict per target model (`claim_rating_scope.tsv`, facet
+  `species`, store table `claim_rating_scope`), kept apart from the claim's own rating; a partial state counterpart counts as
+  indirect evidence. The page shows these ratings under the claim's rating, in the claims matrix and on paper
+  cards, and the other-species tests as hatched cells of the matrix. The store keeps `state_counterpart` and
+  `state_relation` of each other-species test.
+- Curated test designs (`oktopy.designs`, opt-in with `[tests] designs = true` and `claims/design_tests.tsv`): tests
+  for claims whose design the templates do not cover - shares of the authors' spatial niches (donors; grades of
+  sections compared with a donor-respecting permutation), niche-composition distances, neighbour enrichment in
+  spatial sections (k nearest neighbours against random labels or the section's other cells), association with a
+  per-section pathology measure, trends and order along the authors' pseudotime of spatial units, order of states and
+  gene trends / gene-set timing along a diffusion pseudotime between labelled states, donor- and cell-level gene-gene
+  correlation, ranking of a gene between cell classes, co-expression against independence, state existence within one
+  group, and a donor-level composition classifier. Rows of one claim are parts that must all hold (the weakest is
+  reported); z is oriented to the claim; donors are the unit; each design draws from its own random stream. Claims
+  listed for a dataset are tested there whatever their context's status. A design's standardised effect carries a standard error no narrower than
+  its own test implies (|d|/|z|), so the rating's interval agrees with the test with few donors. Without the switch nothing changes.
+- `retest.state_existence_test` takes optional `cells` and `rng` (defaults unchanged).
+- Rating: a claim without an up/down direction whose informative tests are all curated designs is judged in the
+  direction its designs test (their z is oriented to the claim); other claims are rated as before.
+- Dependencies: `pyarrow` joins the analysis extra and the conda environment (spatial designs read cell coordinates
+  from parquet).
 
 - Annotated papers (`oktopy manuscripts`, docs/manuscripts.md): each paper's text with every sentence a claim was
   taken from highlighted in the colour of the claim's rating, a note beside it (verdict, certainty, one square per
@@ -19,6 +56,37 @@
   (results/umaps/<dataset>.json) shown on the dataset pages, coloured by cell class, the authors' labels or diagnosis.
 - Claims table: the dataset columns can be ordered and grouped by a dataset attribute (species, model, assay,
   year, donors), with a band naming each group.
+- The annotated papers are part of the page: with raw/manuscripts/ (`oktopy manuscripts --fetch`) the atlas carries
+  every paper's reading view at `#papers` and `#paper/<id>` (`#paper/<id>/<claim>` scrolls to the claim), so nothing
+  links to a separate file; the landing page lists the papers with their ratings. The standalone pages remain as an
+  export.
+- Dataset pages: the cell-type annotation (results/celltypes/<dataset>.json: the authors' labels and the class each
+  was mapped to, the marker check, and a dot plot of canonical markers per class), the other species' tests run on
+  the dataset (context), and UMAP controls (dot size, label size, names on the plot, plot size).
+- Untested claims: claims/untested_reasons.tsv (claim_id, category, reason) is shown on each claim with no test;
+  test notes are shown in plain words ("no donor-level test for this kind of claim" instead of "handled in a later
+  pass").
+- Cell types carry their glyph on the cell-type pages and claim pages.
+- `[atlas] brand` and `noun`: the name in the header and what the page calls itself in running text (default
+  "atlas"; e.g. "review").
+- Support score (rules 3.0.0, opt-in with `[rating] scheme = "score"`; claims/RATING.md section 7): each claim gets
+  a score from 0 to 100, the posterior probability (Bayesian random effects on the datasets' SMDs; a Beta posterior on
+  the share of datasets pointing the claimed way for patterns) that the claim holds, and its range when any one
+  dataset is left out. Supported and Contradicted need at least two datasets and must survive leaving any one out
+  (patterns: two datasets detect, or contradict, it on their own); otherwise "Likely supported" or "Likely not". One dataset can no longer contradict a claim that the others reproduce. Store columns
+  `score`, `score_loo_min`, `score_loo_max`, `score_pivot`, `n_for`, `n_against`; the claim page draws the score
+  with its range and bands. Without the switch nothing changes.
+- Cross-species tests by orthology (opt-in, `[tests.cross_species] orthology` and `states`; oktopy.orthology): a
+  claim's genes are translated to the other species by one-to-one orthologue (MGI homology classes; genes with
+  none or several are left out and named in the test's note), never matched by spelling, and a claim about a cell
+  state is tested on the state's curated counterpart (same / equivalent / partial / none, with references), each
+  counterpart apart. Without the keys the species tests are as in 0.6.0.
+- Genes pages from pooled differential expression (opt-in, `[atlas] gene_meta = [contrast, ...]` with
+  `gene_meta_labels`): per contrast and cell class the genes up and down across datasets (weighted Stouffer over the
+  edgeR tables of every dataset, weighted mean logFC, share of datasets in the same direction, BH FDR per class) as
+  heatmaps, the genes the claims name by family with their verdicts, and a page per gene across classes.
+- Annotated papers: the notes are folded under their paragraph and open on a click of the sentence (or "Show all
+  notes"), so the text stays compact and each note sits next to its sentence.
 - Fix (0.6.0): the claim page's "Group by" menu received the grouping names as a list and put every test under
   "not reported"; it now receives the name -> column map.
 - Fix: dataset years stored as 8-byte integers are read back as numbers on the page.

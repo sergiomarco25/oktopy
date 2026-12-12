@@ -297,10 +297,25 @@ def load_species_tests():
     fs = sorted((RES / "tests" / "species").glob("*.tsv"))
     keep = ["claim_id", "dataset", "role", "variant", "contrast", "claim_contrast", "species_note", "region_match",
             "template_used", "outcome", "effect", "z", "p", "n_case", "n_ref", "regions_tested", "classes_tested",
-            "set_test", "note", "d_native", "se_native"]
+            "set_test", "note", "d_native", "se_native", "state_counterpart", "state_relation"]
     t = pd.concat([pd.read_csv(f, sep="\t", low_memory=False) for f in fs], ignore_index=True) if fs else \
         pd.DataFrame(columns=keep)
     t["role"] = "other_species"
+    for k in keep:
+        if k not in t:
+            t[k] = np.nan
+    return t[keep]
+
+
+def load_region_tests():
+    """[rating] region_scope = "claimed": each claim's tests in the other regions of multi-region datasets
+    (results/tests/regions/, `oktopy tests regions`), in their own table, claim_dataset_region."""
+    fs = sorted((RES / "tests" / "regions").glob("*.tsv"))
+    keep = ["claim_id", "dataset", "role", "variant", "contrast", "region_match", "target_region", "template_used",
+            "outcome", "effect", "z", "p", "n_case", "n_ref", "regions_tested", "classes_tested", "set_test", "note",
+            "d_native", "se_native"]
+    t = pd.concat([pd.read_csv(f, sep="\t", low_memory=False) for f in fs], ignore_index=True) if fs else \
+        pd.DataFrame(columns=keep)
     for k in keep:
         if k not in t:
             t[k] = np.nan
@@ -522,20 +537,35 @@ def main():
              "reasons", "not_assessed", "scope_tested", "scope_held", "caveats"]
     if "robustness" in rating:  # rating with [rating] robustness = true (claims/RATING.md 2.1.0)
         rcols.insert(rcols.index("dependence") + 1, "robustness")
+    if "score" in rating:  # [rating] scheme = "score" (rules 3.0.0): the support score and its leave-one-out range
+        rcols += ["score", "score_loo_min", "score_loo_max", "score_pivot", "n_for", "n_against"]
+    rcols += [c for c in ("extends_to", "not_extends_to") if c in rating]  # where it holds beyond its scope
     full = full.merge(rating[["claim_id"] + [c for c in rcols if c in rating]], on="claim_id", how="left")
     for c in rcols:  # not rated yet: the columns exist, empty
         if c not in full:
             full[c] = None
     grp_tables = {}
+    rcfg = cfg.CONFIG.get("rating", {})
     if cfg.CONFIG.get("tests", {}).get("cross_species"):
         grp_tables["claim_dataset_species"] = load_species_tests()
+    if rcfg.get("region_scope") == "claimed":  # each claim in the other regions, one region at a time
+        grp_tables["claim_dataset_region"] = load_region_tests()
+    sc_f = OUT_GIT / "claim_rating_scope.tsv"  # ratings beyond the claim's scope (oktopy.rating), per facet
+    if sc_f.exists():
+        sc = pd.read_csv(sc_f, sep="\t")
+        keep = {"species"} if rcfg.get("scheme") == "score" and "claim_dataset_species" in grp_tables else set()
+        keep |= {"region"} if rcfg.get("region_scope") == "claimed" else set()
+        sc = sc[sc.facet.isin(keep)]  # not a stale earlier file's rows
+        if len(sc):
+            grp_tables["claim_rating_scope"] = sc
     g_set = groups.settings(cfg.CONFIG)
     if g_set is not None:  # [groups]: each claim's result per group of datasets and the difference (oktopy.groups)
         from oktopy.claim_meta import RAW_SIGN_TEMPLATES
         by, labels = g_set
         f = ROOT / "inventory" / "datasets.tsv"
         attrs = groups.attributes(pd.read_csv(f, sep="\t", dtype=str), by, labels) if f.exists() else {}
-        g_tests = pd.concat([tests] + ([grp_tables["claim_dataset_species"]] if grp_tables else []), ignore_index=True)
+        g_tests = pd.concat([tests] + ([grp_tables["claim_dataset_species"]] if "claim_dataset_species" in grp_tables
+                                       else []), ignore_index=True)
         cg, cd = groups.compute(g_tests, dict(zip(full.claim_id, full.direction)),
                                 set(full.claim_id[full.null_claim.astype(str).isin(["1", "True", "true"])]), attrs, by,
                                 RAW_SIGN_TEMPLATES, own_species=dict(zip(full.claim_id, full.organisms)),

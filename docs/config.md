@@ -64,8 +64,9 @@ file system all nodes can read; keep the project folder (config, claims, code) i
 | `unit_columns` | cell metadata the composition test reads (default: the harmonised schema's donor columns) |
 | `sex` | `{column = "sex", contrast = "<code>"}`: claims with the contrast `sex` are tested within each sex (`claims/sex_claims.tsv`) |
 | `match_species` | `true`: a claim is tested only in datasets of its species (`claims/claim_species.tsv` claim_id/species, else the paper's `species` in `inventory/papers.tsv`; datasets: `species` in `inventory/datasets.tsv`); other pairs are not testable. Default false |
-| `cross_species` | with `match_species`: `{contrasts = {CLAIM_CONTRAST = OTHER_SPECIES_CONTRAST or [one per model]}}`; a list tests each model the dataset holds, kept apart; `oktopy tests species DATASET` tests each claim in the other species' datasets on the counterpart contrast (`within` keeps `within`). Context only, never in the rating (docs/groups.md) |
+| `cross_species` | with `match_species`: `{contrasts = {CLAIM_CONTRAST = OTHER_SPECIES_CONTRAST or [one per model]}}`; a list tests each model the dataset holds, kept apart; `oktopy tests species DATASET` tests each claim in the other species' datasets on the counterpart contrast (`within` keeps `within`). Never in the claim's own rating (docs/groups.md); with `[rating] scheme = "score"` they get a rating of their own per target model (`claim_rating_scope.tsv`, facet `species`; claims/RATING.md section 7). Optional `orthology` (a table of orthologues, e.g. MGI HOM_MouseHumanSequence.rpt): genes are translated by one-to-one orthologue instead of matched by spelling; `states` (TSV state, species, counterpart, counterpart_species, relation, reference, note): each state claim is tested on its curated counterpart, unlisted states not at all (oktopy.orthology) |
 | `states` | `true`: claims about subpopulations are tested on state labels (`config/states.toml`, `claims/state_claims.tsv`; [states.md](states.md)). Default false |
+| `designs` | `true`: claims listed in `claims/design_tests.tsv` are tested by a curated design (spatial niches and neighbourhoods, pathology measures, pseudotime, paths between states, gene correlation, ranking, co-expression, presence in one group, classifier; `oktopy.designs`, `claims/CURATED_TESTS.md`). Default false |
 
 ### `[rating]`
 | key | meaning |
@@ -74,6 +75,9 @@ file system all nodes can read; keep the project folder (config, claims, code) i
 | `enriched_sort` | datasets of sorted nuclei or cells, whose composition is not tissue composition |
 | `shared_banks`, `shared_bank_caveat` | datasets that may share donors (a caveat on the rating, not merged) |
 | `not_assessed` | what the rating does not assess, stated on every rating |
+| `scheme` | `"score"`: verdicts from the support score and its leave-one-dataset-out range (rules 3.0.0, `claims/RATING.md` section 7; adds "Likely supported" and "Likely not"). Default `"interval"` (section 3) |
+| `region_scope` | `"claimed"`: a claim that names a region is rated on its tests in that region only; its tests in other regions (`oktopy tests regions DATASET`: each other region of a multi-region dataset singly; cross tests of datasets without the region) are rated apart per other region (`claim_rating_scope.tsv`, facet `region`) and the claim rating gains `extends_to` / `not_extends_to` (claims/RATING.md section 7). Default `"pooled"`: other regions count in the claim's rating as indirect evidence |
+| `region_targets` | with `region_scope`: `{label = [dataset regions]}` rated together as one other region (e.g. `PFC = ["PFC", "DLPFC"]`); unlisted regions are rated each on its own |
 | `robustness` | `true` lets the method multiverse lower certainty: the robustness domain and the age-confounding flag (`claims/RATING.md` 2.1.0, section 4). Needs `results/multiverse/agreement.tsv`; default `false` (rules 2.0.0) |
 
 ### `[atlas]` (all optional)
@@ -103,8 +107,9 @@ JSON Schemas). After a change: `oktopy schema`, and give every region code a row
 
 ## `config/contrasts.toml`
 `[contrasts.<code>]` with `case` and `ref` tables of conditions on the unit metadata; a unit belongs to a side when
-all conditions hold: `column = "value"`, `column = ["a", "b"]`, `column = {contains = "x"}`, or a stage range
-`stage = {min = 2, max = 4}`. `[stage]`: `name`, `columns` (the first with values is the stage), `group_column` and
+all conditions hold: `column = "value"`, `column = ["a", "b"]`, `column = {contains = "x"}`, a stage range
+`stage = {min = 2, max = 4}`, or a numeric range on any other column, `age = {min = 0.5}` (a unit without a number
+there matches nothing). `[stage]`: `name`, `columns` (the first with values is the stage), `group_column` and
 `zero_group` (that group counts as stage 0), `contrast` (the code claims use for a continuous association) and
 `label`. Top-level lists are named groups.
 
@@ -124,7 +129,8 @@ continuous, covariate, within, not_available, unassigned).
 
 ## Files that set tests of single claims
 `claims/contrast_overrides.tsv` (claim_id, contrast, note), `claims/state_labels.tsv` (a state's share from the
-authors' labels) and `claims/sex_claims.tsv` (claims about one sex): `claims/CURATED_TESTS.md` in every project.
+authors' labels), `claims/sex_claims.tsv` (claims about one sex) and `claims/design_tests.tsv` (curated designs, with
+`[tests] designs`): `claims/CURATED_TESTS.md` in every project.
 Curated gene signatures: `claims/signatures/<paper>.tsv` (`claims/SIGNATURES.md`).
 
 ## Environment variables

@@ -71,6 +71,46 @@ def _smoke_atlas(page, tmp_path):
                    "call": "holds", "est": 0.4, "se": 0.1, "own": int(g == "human")} for g in ("human", "mouse")],
         "diff": [{"claim_id": c, "grouping": "species", "n_groups": 2, "pattern": "holds in all", "q": 5.0, "df": 1,
                   "p_between": 0.02, "larger_in": "human", "few": 0}]}
+    # annotated papers, cell-type summaries, untested reasons and a page name other than "atlas"
+    def note(cl, verdict):
+        return {"id": cl["id"], "statement": "s", "quote": "q", "location": "Results", "verdict": verdict,
+                "certainty": "Low", "centrality": "headline", "cell_types": [], "genes": [], "direction": "up",
+                "contrast": "x", "organisms": "human", "reasons": "r",
+                "tests": [{"d": dss[0], "role": "replication", "o": "reproduced", "sp": "human"},
+                          {"d": dss[-1], "role": "other_species", "o": "not_reproduced", "sp": "mouse", "con": "a"}],
+                "groups": {"species": [{"g": "human", "k": 1, "call": "holds"}]},
+                "statements": [{"id": "S1", "t": "t", "v": "Supported", "stance": "supports"}]}
+    cl3 = d["claims"][:3]
+    meta = {"first_author": "A", "year": "2020", "title": "T", "journal": "J", "doi": "10.1/x"}
+    d["manuscripts"] = {
+        cl3[0]["paper"]: {"paper": cl3[0]["paper"], "mode": "full", "meta": meta,
+                          "claims": {x["id"]: note(x, v) for x, v in zip(cl3, ("Supported", "Contradicted", "Untested"))},
+                          "blocks": [{"k": "h", "lv": 1, "t": "Results"}, {"k": "p", "s": ["One.", "Two."]},
+                                     {"k": "fig", "lab": "Figure 1", "s": ["Caption."]}],
+                          "main": {cl3[0]["id"]: [[1, 0]]}, "related": {cl3[1]["id"]: [[1, 1]]},
+                          "unplaced": [cl3[2]["id"]], "authors": ["A B"], "journal": "J", "year": "2020",
+                          "licence": "cc by", "licence_text": "", "licence_url": "", "title": "T", "pmcid": "PMC1",
+                          "generated": "2026-12-11"},
+        "otherpaper": {"paper": "otherpaper", "mode": "notes", "meta": meta, "reason": "not open access",
+                       "claims": {x["id"]: note(x, "Inconclusive") for x in cl3}, "title": "U", "journal": "J",
+                       "year": "2021", "authors": []}}
+    d["celltypes"] = {dss[0]: {"classes": ["A", "B"], "n_cells": {"A": 10, "B": 20}, "genes": ["G1", "G2"],
+                               "gene_class": {"G1": "A", "G2": "B"}, "mean": [[1, 0], [0, 2]],
+                               "frac": [[0.9, 0.1], [0.05, 0.8]],
+                               "annotation": {"label_column": "author_cell_type", "n_author_labels": 2,
+                                              "mapping": [["a", "A", 10], ["b", "B", 20]],
+                                              "marker_check": {"metric": "m", "value": 0.97, "text": "t"},
+                                              "method": "m", "notes": "n"}}}
+    d["untested"] = {d["claims"][-1]["id"]: ["design", "a reason"]}
+    d["field"]["noun"] = "review"
+    for c, (v, sc) in zip(d["claims"], [("Likely supported", 88.0), ("Likely not", 12.0), ("Supported", 99.0)]):
+        c.update(verdict=v, score=sc, score_loo_min=sc - 5, score_loo_max=min(100, sc + 1), score_pivot=dss[0],
+                 n_for=1, n_against=0)  # rules 3.0.0 claims: the score block and the new verdicts on every page
+    cls0 = next((x["cell_class"] for x in d.get("comp", []) if x.get("cell_class")), "ALL")
+    d["genes_cols"] = {"gene": ["G1", "G1", "G2", "g2"], "cell_class": ["ALL", cls0, "ALL", "ALL"],
+                       "con": ["a", "a", "a", "b"], "est": [1.0, -0.5, -2.0, 1.5], "fdr": [0.01, 0.2, 0.001, 0.03],
+                       "k": [2, 2, 3, 2], "frac_dir": [1.0, 0.5, 1.0, 1.0]}
+    d["gene_contrasts"] = [{"code": "a", "label": "human: A"}, {"code": "b", "label": "mouse: B"}]
     g = tmp_path / "atlas_groups.html"
     g.write_text(s[:i] + json.dumps(d) + s[i + n:])
     r = subprocess.run([node, str(smoke), str(g)], capture_output=True, text=True)

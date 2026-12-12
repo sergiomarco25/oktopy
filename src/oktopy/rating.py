@@ -31,6 +31,20 @@ Robustness (opt-in, `[rating] robustness = true`; rules 2.1.1): the method multi
 Gains (a method reproducing what the primary does not) never raise anything; camera is never counted.
 Without the switch the rules are those of 2.0.0 and every row records 2.0.0.
 
+Support score (opt-in, `[rating] scheme = "score"`; rules 3.0.0): the verdict comes from a support score instead of
+whether the pooled interval excludes zero, so that no single dataset decides it:
+  effect   a Bayesian random-effects model of the datasets' standardised effects (prior mu ~ N(0, 1), tau ~ half-normal
+           0.5, on a grid) gives the probability that the effect goes the claimed way (no-difference claims: that
+           |mu| < 0.2; claims without a direction: that |mu| >= 0.2). score = 100 x that probability.
+  pattern  the probability that most datasets point the claimed way: P(rate > 0.5) under Beta(1 + for, 1 + against),
+           each dataset voting with the sign of its oriented z (a test that misses significance still counts for).
+  Each score is recomputed leaving out each dataset in turn. Supported: score >= 95, at least two datasets, and >= 80
+  whichever single dataset is left out (patterns: two datasets detect it on their own); Contradicted: the mirror
+  (<= 5, at least two datasets, at most 20 without any one; patterns: two datasets contradict it on their own).
+  Likely supported: score >= 80 otherwise; Likely not: <= 20; No effect (directional claims):
+  P(|mu| < 0.2) >= 0.8; else Inconclusive. Certainty is assessed as before. Single-dataset evidence is never more
+  than "Likely".
+
 Usage: oktopy rating [--db claim_store.sqlite] [--out folder]
      (defaults: the configured store and claims/store/; the release builder re-rates a public store with --db/--out)
 """
@@ -53,6 +67,78 @@ THRESH = dict(equiv=0.2, trivial=0.2, important=0.5, large=0.8, i2_serious=0.5, 
               conc_very=0.6, donors_ois=200, donors_min=30, weight_major=0.5, detect_supported=2 / 3, confound_r=0.5,
               defining_r=0.9)
 LEVELS = ["Very low", "Low", "Moderate", "High"]
+# support score ([rating] scheme = "score", rules SCORE_VERSION; off: the interval rules above decide the verdict)
+SCHEME = str(cfg.RATING.get("scheme", "interval"))
+SCORE_VERSION = "3.0.0"
+SCORE = dict(prior_sd=1.0, tau_sd=0.5, supported=0.95, likely=0.80, equiv=0.2)
+MU_GRID, TAU_GRID = np.linspace(-4, 4, 801), np.linspace(0, 2.5, 126)
+LOG_PRIOR = (stats.norm.logpdf(MU_GRID, 0, SCORE["prior_sd"])[:, None]
+             + stats.halfnorm.logpdf(TAU_GRID, scale=SCORE["tau_sd"])[None, :])
+
+
+def score_prob(d, se, kind="dir"):
+    """Posterior probability from a random-effects model of oriented standardised effects d (positive = as claimed)
+    with standard errors se: kind "dir" P(mu > 0), "null" P(|mu| < equiv), "any" P(|mu| >= equiv)."""
+    d, se = np.asarray(d, float), np.asarray(se, float)
+    v = se[None, None, :] ** 2 + TAU_GRID[None, :, None] ** 2
+    ll = -0.5 * ((d[None, None, :] - MU_GRID[:, None, None]) ** 2 / v + np.log(v)).sum(-1) + LOG_PRIOR
+    pm = np.exp(ll - ll.max()).sum(1)
+    pm /= pm.sum()
+    if kind == "null":
+        return float(pm[np.abs(MU_GRID) < SCORE["equiv"]].sum())
+    if kind == "any":
+        return float(pm[np.abs(MU_GRID) >= SCORE["equiv"]].sum())
+    return float(pm[MU_GRID > 0].sum())
+
+
+def beta_prob(hits, n):
+    """P(rate > 0.5) for `hits` of `n` datasets under a Beta(1, 1) prior."""
+    return float(stats.beta.sf(0.5, 1 + hits, 1 + n - hits))
+
+
+def score_verdict(out, inf, family, expected, null, d=None, se=None):
+    """Rules 3.0.0: verdict from the support score and its leave-one-dataset-out range (see the module docstring)."""
+    ds = list(inf.dataset) if family != "effect" else list(d.index.map(inf.dataset))
+    if family == "effect":
+        kind = "null" if null else "dir" if expected != 0 else "any"
+        dv, sv = d.values, se.values
+        f = lambda keep: score_prob(dv[keep], sv[keep], kind)
+        n = len(dv)
+    else:  # direction of each dataset (oriented z; outcome where z is missing); no direction: no vote
+        zo = pd.to_numeric(inf.get("zo", pd.Series(np.nan, index=inf.index)), errors="coerce").values
+        oc = inf.outcome.values
+        sgn = np.where(np.isfinite(zo) & (zo != 0), np.sign(zo),
+                       np.where(np.isin(oc, ["reproduced", "direction_only"]), 1,
+                                np.where(oc == "contradicted", -1, 0)))
+        if null:  # a no-difference pattern: reproduced (no difference found) is for, anything else against
+            sgn = np.where(oc == "reproduced", 1, np.where(np.isin(oc, ["contradicted", "not_reproduced"]), -1, 0))
+        f = lambda keep: beta_prob(int((sgn[keep] > 0).sum()), int((sgn[keep] != 0).sum()))
+        n = len(sgn)
+    n_for, against = int(inf.outcome.eq("reproduced").sum()), int(inf.outcome.eq("contradicted").sum())
+    allk = np.ones(n, bool)
+    P = f(allk)
+    loo = [f(np.r_[allk[:i], False, allk[i + 1:]]) for i in range(n)] if n >= 2 else []
+    lo, hi = (min(loo), max(loo)) if loo else (P, P)
+    out.update(score=round(100 * P, 1), score_loo_min=round(100 * lo, 1), score_loo_max=round(100 * hi, 1),
+               score_pivot=(ds[int(np.argmin(loo))] if P >= .5 else ds[int(np.argmax(loo))]) if loo else "",
+               n_for=n_for, n_against=against)
+    S, L = SCORE["supported"], SCORE["likely"]
+    firm_for = family == "effect" or n_for >= 2  # patterns: two datasets must detect it on their own
+    if P >= S and n >= 2 and lo >= L and firm_for:
+        v = "Supported (no effect)" if null else "Supported"
+    elif P >= L:
+        v = "Likely supported"
+    elif P <= 1 - S and n >= 2 and hi <= 1 - L and (family == "effect" or against >= 2):
+        v = "Contradicted"
+    elif P <= 1 - L:
+        v = "Likely not"
+    elif family == "effect" and kind == "dir" and score_prob(d.values, se.values, "null") >= L:
+        v = "No effect"
+    elif family == "pattern" and float((inf.zo > 0).mean()) >= THRESH["detect_supported"]:
+        v = "Partly supported"
+    else:
+        v = "Inconclusive"
+    out["verdict"] = v
 # project facts ([rating] and [claims] of the config file)
 EFFECT_T = set(cfg.RATING.get("effect_templates", []))
 PATTERN_T = set(cfg.RATING.get("pattern_templates", []))
@@ -71,6 +157,13 @@ METHOD_NAMES = {"limma_voom": "limma-voom", "deseq2": "DESeq2", "wilcoxon": "Wil
 AGREE = {}  # claim id -> agreement rows that count (filled by load_agreement)
 # subpopulation tests ([tests] states = true, oktopy.states): a test on transferred state labels is indirect evidence
 STATES = bool(cfg.CONFIG.get("tests", {}).get("states", False))
+# [rating] region_scope = "claimed" (opt-in): a claim that names a region is rated on its tests in that region only;
+# its tests in other regions (`oktopy tests regions`, and cross tests of datasets without the region) are rated apart,
+# one rating per other region, to show whether the claim extends beyond the region it was made for. The default,
+# "pooled", keeps every region in the claim's rating, other regions counting as indirect evidence.
+REGION_SCOPE = str(cfg.RATING.get("region_scope", "pooled"))
+# [rating] region_targets = { label = [dataset regions] }: dataset regions rated together as one other region
+REGION_TARGETS = {d: lab for lab, ds in (cfg.RATING.get("region_targets", {}) or {}).items() for d in ds}
 
 
 def load_agreement(path=None):
@@ -199,6 +292,9 @@ def rate_claim(c, t, cohort_of, cov):
                 "associated_neg": -1}.get(c.direction, 0)
     source = PAPER_TO_DATASET.get(c.paper, c.source_dataset)
     inf = t[t.outcome.isin(["reproduced", "direction_only", "not_reproduced", "contradicted"]) & t.z.notna()].copy()
+    if expected == 0 and len(inf) and inf.template_used.astype(str).str.startswith("design_").all():
+        expected = 1  # curated designs (oktopy.designs) report z oriented to what the claim says (positive = as
+        #               claimed), so a claim without an up/down direction is judged in the direction its design tests
     out = dict(claim_id=c.claim_id, family="", verdict="Untested", certainty="Very low", start="Very low",
                k_tests=len(inf), k_cohorts=0, est=np.nan, lo=np.nan, hi=np.nan, i2=np.nan, concordance=np.nan,
                z_comb=np.nan, detect=np.nan,
@@ -235,6 +331,8 @@ def rate_claim(c, t, cohort_of, cov):
             f.append("sorted nuclei")
         if str(r.get("state_source", "")) == "transferred":  # [tests] states: labels from another dataset's authors
             f.append("transferred state labels")
+        if str(r.get("state_relation", "")) == "partial":  # other-species rating: the counterpart state overlaps only
+            f.append("partial state counterpart")
         inf.at[i, "flag"] = ";".join(f)
 
     # ---- verdict and pooled estimate
@@ -262,6 +360,8 @@ def rate_claim(c, t, cohort_of, cov):
                 "No effect" if -THRESH["equiv"] < lo and hi < THRESH["equiv"] else "Inconclusive"
         weights = inf.weight.fillna(0)
         pi_cross = m["pi_lo"] < 0 < m["pi_hi"] if np.isfinite(m["pi_lo"]) else False
+        if SCHEME == "score":
+            score_verdict(out, inf, family, expected, c.null_claim in (1, True, "True", "1"), ok.d, ok.se_d)
     else:
         w = np.sqrt(inf.n_case.fillna(1).clip(lower=1) + inf.n_ref.fillna(0))
         zc = float((w * inf.zo).sum() / np.sqrt((w ** 2).sum()))
@@ -283,6 +383,8 @@ def rate_claim(c, t, cohort_of, cov):
         weights = w / w.sum()
         inf["weight"] = weights
         pi_cross = False
+        if SCHEME == "score":
+            score_verdict(out, inf, family, expected, c.null_claim in (1, True, "True", "1"))
     conc = float((inf.zo > 0).mean()) if expected != 0 else np.nan  # share in the claimed direction (reported)
     out["concordance"] = conc
     # agreement among datasets is judged against the pooled direction, not the claimed one: a contradicted claim
@@ -320,7 +422,7 @@ def rate_claim(c, t, cohort_of, cov):
                            + (", prediction interval crosses 0" if pi_cross else ""))
     elif family == "pattern" and len(inf) >= 2:
         detect = float(inf.outcome.eq("reproduced").mean())
-        if detect < .5 and out["verdict"].startswith(("Supported", "Partly")):
+        if detect < .5 and out["verdict"].startswith(("Supported", "Partly", "Likely supported")):
             out["inconsistency"] = -1
             reasons.append(f"inconsistency: detected in {detect:.0%} of datasets")
     # ---- indirectness
@@ -406,6 +508,131 @@ def rate_claim(c, t, cohort_of, cov):
 
 BACKGROUND = {}  # claim id -> reference-knowledge record that directly supports it (claims/background.yaml)
 
+SPECIES_COLS = ["claim_id", "target", "family", "verdict", "certainty", "k_tests", "k_cohorts", "score",
+                "score_loo_min", "score_loo_max", "score_pivot", "n_for", "n_against", "est", "lo", "hi", "reasons"]
+SCOPE_COLS = ["claim_id", "facet"] + SPECIES_COLS[1:]  # claim_rating_scope.tsv: facet "region" or "species"
+EXTENDS = ("Supported", "Likely supported", "Supported (no effect)")
+NOT_EXTENDS = ("Contradicted", "Likely not", "No effect")
+
+
+def _merge_n_tests(t, sub, extra=()):
+    """n_tests (and extra columns) from the engine outputs results/tests/<sub>/*.tsv, merged on the test's keys."""
+    fs = sorted((cfg.RESULTS / "tests" / sub).glob("*.tsv"))
+    keys = ["claim_id", "dataset", "variant", "contrast"] + (["target_region"] if sub == "regions" else [])
+    cols = set(keys) | {"n_tests", *extra}
+    if not fs:
+        t["n_tests"] = np.nan
+        return t
+    raw = pd.concat([pd.read_csv(f, sep="\t", usecols=lambda c: c in cols) for f in fs], ignore_index=True)
+    for k in keys:
+        if k not in raw:
+            raw[k] = np.nan
+    raw["variant"] = raw["variant"].astype(object)
+    t["variant"] = t["variant"].astype(object)
+    raw = raw.drop_duplicates(keys)
+    return t.drop(columns=[c for c in ("n_tests", *extra) if c in t]).merge(raw, on=keys, how="left")
+
+
+def load_region_tests():
+    """The other regions' tests of the store (claim_dataset_region, `oktopy tests regions`), or None."""
+    con = sqlite3.connect(DB)
+    have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    t = pd.read_sql("SELECT * FROM claim_dataset_region", con) if "claim_dataset_region" in have else None
+    con.close()
+    if t is None or t.empty:
+        return None
+    for c in ("z", "p", "effect", "n_case", "n_ref", "d_native", "se_native"):
+        t[c] = pd.to_numeric(t[c], errors="coerce") if c in t else np.nan
+    return _merge_n_tests(t, "regions")
+
+
+def region_scope_split(claims, tests):
+    """[rating] region_scope = "claimed": the tests a claim's own rating reads (the source dataset's and those in the
+    claimed region), and the claims tested only outside it (claim id -> the regions they were tested in)."""
+    if REGION_SCOPE != "claimed":
+        return tests, {}
+    other = tests.role.ne("source") & tests.region_match.astype(str).eq("other")
+    inf = tests.outcome.isin(["reproduced", "direction_only", "not_reproduced", "contradicted"]) & tests.z.notna()
+    own = tests[~other]
+    has_own = set(own[inf[~other]].claim_id)
+    elsewhere = {cid: sorted({x for v in g.regions_tested.dropna() for x in str(v).split(";") if x})
+                 for cid, g in tests[other & inf].groupby("claim_id") if cid not in has_own}
+    return own, elsewhere
+
+
+def region_ratings(claims, cohort_of, cov, tests):
+    """Each claim rated again in every other region it was tested in, one rating per region (or per
+    [rating] region_targets label). The tests: `oktopy tests regions` (each region of a multi-region dataset singly)
+    and the cross tests of single-region datasets outside the claimed region. Never part of the claim's own rating."""
+    if REGION_SCOPE != "claimed":
+        return None
+    single = tests[tests.role.ne("source") & tests.region_match.astype(str).eq("other")
+                   & ~tests.regions_tested.astype(str).str.contains(";") & tests.regions_tested.notna()]
+    parts = [single.assign(target_region=single.regions_tested.astype(str))]
+    rt = load_region_tests()
+    if rt is not None:
+        parts.append(rt)
+    t = pd.concat(parts, ignore_index=True)
+    if t.empty:
+        return None
+    t["target"] = t.target_region.astype(str).map(lambda r: REGION_TARGETS.get(r, r))
+    t["region_match"] = "same"  # direct evidence for the region rated (no other-region flag)
+    rows = []
+    by = dict(tuple(t.groupby("claim_id")))
+    for c in claims.itertuples():
+        for target, sub in by.get(c.claim_id, t.iloc[:0]).groupby("target"):
+            r, _ = rate_claim(c, pick_variant(sub), cohort_of, cov)
+            if r["verdict"] == "Untested":
+                continue
+            r["target"], r["facet"] = target, "region"
+            rows.append({k: r.get(k, np.nan) for k in SCOPE_COLS})
+    return pd.DataFrame(rows, columns=SCOPE_COLS)
+
+
+def load_species_tests():
+    """The other species' tests of the store (claim_dataset_species, [tests] cross_species), or None."""
+    con = sqlite3.connect(DB)
+    have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    t = pd.read_sql("SELECT * FROM claim_dataset_species", con) if "claim_dataset_species" in have else None
+    con.close()
+    if t is None or t.empty:
+        return None
+    for c in ("z", "p", "effect", "n_case", "n_ref", "d_native", "se_native"):
+        t[c] = pd.to_numeric(t[c], errors="coerce") if c in t else np.nan
+    return _merge_n_tests(t, "species", ("state_relation",))
+
+
+def species_ratings(claims, cohort_of, cov):
+    """Support-score scheme with [tests] cross_species: each claim rated again on its tests in the other species, one
+    rating per target (the test's comparison under the [groups] "contrast" grouping's labels, so mouse models stay
+    apart; else the comparison code). Kept apart from the claim's own rating, which never reads these tests. A test of
+    a state counterpart that only partly matches the claim's state counts as indirect evidence."""
+    t = load_species_tests() if SCHEME == "score" else None
+    if t is None:
+        return None
+    from oktopy import groups
+    rules, model_of = [], {}
+    s = groups.settings(cfg.CONFIG)
+    if s is not None:
+        key = next((g for g, col in s[0].items() if col == "contrast"), None)
+        rules = s[1].get(key, []) if key else []
+        f = ROOT / "inventory" / "datasets.tsv"
+        grp = "model" if "model" in s[0] else "species" if "species" in s[0] else None
+        if grp and f.exists():  # comparisons within cases are labelled by the dataset's model, so models stay apart
+            model_of = {d: a.get(grp, "") for d, a in groups.attributes(pd.read_csv(f, sep="\t", dtype=str), *s).items()}
+    t["target"] = [(f"{model_of[d]}, {groups.label(c, rules) if rules else c}" if str(c) == "within" and model_of.get(d)
+                    else groups.label(c, rules) if rules else str(c)) for c, d in zip(t.contrast, t.dataset)]
+    rows = []
+    by = dict(tuple(t.groupby("claim_id")))
+    for c in claims.itertuples():
+        for target, sub in by.get(c.claim_id, t.iloc[:0]).groupby("target"):
+            r, _ = rate_claim(c, pick_variant(sub), cohort_of, cov)  # one test per dataset and target
+            if r["verdict"] == "Untested":
+                continue
+            r["target"], r["facet"] = target, "species"
+            rows.append({k: r.get(k, np.nan) for k in SCOPE_COLS})
+    return pd.DataFrame(rows, columns=SCOPE_COLS)
+
 
 def main():
     import argparse
@@ -424,23 +651,40 @@ def main():
     if ROBUSTNESS:
         load_agreement()
     cohort_of = ds.set_index("dataset").cohort.to_dict()
+    tests_all = tests
+    tests, elsewhere = region_scope_split(claims, tests)
     tests = pick_variant(tests)
     by = dict(tuple(tests.groupby("claim_id")))
     rows, per_test = [], []
     for c in claims.itertuples():
         r, ft = rate_claim(c, by.get(c.claim_id, tests.iloc[:0]), cohort_of, cov)
+        if r["verdict"] == "Untested" and c.claim_id in elsewhere:
+            r["reasons"] = (f"not tested in the claimed region ({str(c.regions).replace(';', ', ')}); tested in "
+                            f"{', '.join(elsewhere[c.claim_id])}, rated apart")
         rows.append(r)
         per_test += ft
     rt = pd.DataFrame(rows)
+    scope = [x for x in (region_ratings(claims, cohort_of, cov, tests_all), species_ratings(claims, cohort_of, cov))
+             if x is not None]
+    scope = pd.concat(scope, ignore_index=True) if scope else None
+    if scope is not None:  # where the claim holds beyond its own scope (other regions, other species)
+        ext = scope[scope.verdict.isin(EXTENDS)].groupby("claim_id").target.agg(lambda v: "; ".join(sorted(v)))
+        nxt = scope[scope.verdict.isin(NOT_EXTENDS)].groupby("claim_id").target.agg(lambda v: "; ".join(sorted(v)))
+        rt["extends_to"] = rt.claim_id.map(ext).fillna("")
+        rt["not_extends_to"] = rt.claim_id.map(nxt).fillna("")
     rt["old_tier"] = rt.claim_id.map(old)
     rt["rating"] = rt.verdict + ", " + rt.certainty.str.lower() + " certainty"
     # the rules a project's rows record: 2.2.0 with subpopulation tests (their transferred-label flag), 2.1.1 with the
     # robustness domain, else 2.0.0 (the rules without either switch)
-    rt["rating_version"] = RATING_VERSION if STATES else "2.1.1" if ROBUSTNESS else "2.0.0"
+    rt["rating_version"] = SCORE_VERSION if SCHEME == "score" else RATING_VERSION if STATES else "2.1.1" if ROBUSTNESS \
+        else "2.0.0"
     OUT.mkdir(parents=True, exist_ok=True)
     rt.round(4).to_csv(OUT / "claim_rating.tsv", sep="\t", index=False)
     (pd.concat(per_test).round(4) if per_test else pd.DataFrame(columns=["claim_id", "dataset"])).to_csv(
         OUT / "rating_tests.tsv", sep="\t", index=False)
+    if scope is not None:  # kept apart from claim_rating.tsv; the store loads it as claim_rating_scope
+        scope.round(4).to_csv(OUT / "claim_rating_scope.tsv", sep="\t", index=False)
+        print("beyond the claim's scope:", scope.groupby(["facet", "target"]).verdict.value_counts().to_string(), "\n")
     xt = pd.crosstab(rt.old_tier, [rt.verdict, rt.certainty])
     xt.to_csv(OUT / "rating_vs_tiers.tsv", sep="\t")
     print(rt.verdict.value_counts().to_string(), "\n")

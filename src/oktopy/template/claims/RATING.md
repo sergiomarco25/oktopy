@@ -19,6 +19,11 @@ labels in that dataset were transferred from other datasets' author labels rathe
 authors (section 4). Such tests exist only in projects with `[tests] states = true` (oktopy.states); rows of such a
 project record 2.2.0. A project without that switch is rated as before and records 2.1.1 (with robustness) or 2.0.0.
 
+Version 3.0.0 (opt-in with `[rating] scheme = "score"`, section 7) replaces the verdict of section 3 with a
+**support score** from 0 to 100 and its leave-one-dataset-out range, and adds two verdicts, "Likely supported" and
+"Likely not". Certainty (section 4) is unchanged. Rows of such a project record 3.0.0; a project without the switch
+is rated as above.
+
 ## 1. Inputs
 
 For each claim, the informative re-tests: rows of `claim_dataset` with outcome `reproduced`, `direction_only`,
@@ -128,3 +133,59 @@ All thresholds are initial values for the sensitivity analysis, kept together in
 | detect_supported | 2/3 | pattern family detection |
 | confound_r | 0.5 | correlation of a contrast with age that flags age confounding (opt-in) |
 | defining_r | 0.9 | correlation above which a covariate defines the contrast: not adjusted for, not flagged (opt-in) |
+
+## 7. Support score (version 3.0.0, opt-in)
+
+Section 3 makes each verdict a yes/no on an interval, so one large dataset can decide it: a pooled interval dominated
+by one dataset can call a claim Contradicted that three of four datasets reproduce. With `[rating] scheme = "score"`
+the verdict comes from a graded score instead.
+
+**Effect family.** A Bayesian random-effects model of the datasets' SMDs d_i with standard errors s_i:
+d_i ~ N(μ, s_i² + τ²), prior μ ~ N(0, 1) and τ ~ half-normal(0.5), evaluated on a grid (no sampling, so the score
+is reproducible). The **support score** is 100 × P(μ on the claimed side | data); for claims without a direction
+100 × P(|μ| ≥ 0.2); for null claims 100 × P(|μ| < 0.2).
+
+**Pattern family.** Each dataset votes with the direction of its test (its oriented z; where there is none, its
+outcome): the share of datasets pointing the claimed way has a Beta(1 + for, 1 + against) posterior and the score is
+100 × P(share > 1/2). A dataset that points the claimed way without reaching significance counts for the claim, not
+against it; detection itself is required for Supported (below). No-difference patterns: a dataset finding no
+difference counts for, any other outcome against.
+
+**Leave one dataset out.** The score is recomputed without each dataset in turn; the range [min, max] and the
+dataset whose removal moves it most (`score_pivot`) are stored with the score.
+
+| verdict | rule |
+|---|---|
+| Supported (or Supported (no effect)) | score ≥ 95, at least two datasets, and ≥ 80 without any single dataset; pattern family: at least two datasets detect it on their own |
+| Likely supported | score ≥ 80, not Supported |
+| Contradicted | score ≤ 5, at least two datasets, and ≤ 20 without any single dataset; pattern family: at least two datasets contradict it on their own |
+| Likely not | score ≤ 20, not Contradicted |
+| No effect | a directional effect claim with P(\|μ\| < 0.2) ≥ 0.80 |
+| Partly supported | pattern family, ≥ 2/3 of datasets in the claimed direction |
+| Inconclusive | anything else |
+| Untested | no informative test |
+
+So a single dataset can make a claim Likely supported or Likely not, never Supported or Contradicted, and a firm
+verdict must survive the loss of any one dataset. Store columns: `score`, `score_loo_min`, `score_loo_max`,
+`score_pivot`, `n_for`, `n_against`. Values (`SCORE` in `oktopy.rating`): prior_sd 1.0, tau_sd 0.5, supported
+0.95, likely 0.80, equiv 0.2.
+
+**Other species.** With `[tests] cross_species` the score also rates each claim on its tests in the other species
+(`oktopy tests species`: genes by one-to-one orthologue, cell states by their curated counterpart), one rating per
+target model (the test's comparison, labelled by the `[groups]` "contrast" grouping, so mouse models stay apart),
+by the same rules and certainty domains; a test of a counterpart state that only partly matches the claim's state is
+indirect evidence. These ratings go to `claim_rating_scope.tsv` (facet `species`; store table `claim_rating_scope`)
+and are shown beside the claim's own rating; they never change it.
+
+**Claimed region** (`[rating] region_scope = "claimed"`, either scheme). A claim that names a region is rated on its
+tests in that region only (the `[region_map]` regions of the claim's region, and its source dataset's test); the
+default, `"pooled"`, keeps tests in other regions in the claim's rating as indirect evidence (section 4). A claim
+tested only outside its region is Untested in its own scope, with the regions it was tested in named. Its tests in
+other regions are rated apart, one rating per other region (`[rating] region_targets` names dataset regions to rate
+together), by the same rules and certainty domains, without the other-region flag since the region rated is the one
+tested: `oktopy tests regions DATASET` tests each claim in every other region of a dataset that samples several, one
+region at a time, on the claim's own comparison; a single-region dataset's cross test is already its region's. These
+ratings go to `claim_rating_scope.tsv` (facet `region`). The claim rating lists where the claim holds beyond its
+scope (`extends_to`: Supported, Likely supported or Supported (no effect) in another region or species) and where it
+does not (`not_extends_to`: Contradicted, Likely not or No effect).
+

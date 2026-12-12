@@ -82,6 +82,7 @@ treat thousands of nuclei from a few people as independent and are not used.
 | `state_signature` with `within` | state existence: the genes' co-expression in nuclei against random genes, with donor spread | nuclei, checked across donors |
 | `genetic_enrichment` | the field's own test (`[tests] genetic_test`, a function of the project's package) | |
 | labels, sex (curated) | a state's share from the authors' own labels (`claims/state_labels.tsv`); claims about one sex (`claims/sex_claims.tsv`) | donor x region |
+| `design_*` (curated, opt-in) | a design named per claim in `claims/design_tests.tsv`: niche shares, neighbour enrichment in spatial sections, association with a per-section pathology measure or the authors' pseudotime, order and gene trends along a diffusion pseudotime between labelled states, gene-gene correlation, class ranking, co-expression, presence within one group, composition classifier | donors (sections pooled or donor x grade) |
 
 Regions and cell classes a claim covers are tested separately and combined by a weighted Stouffer z (weights the
 square root of the units). Every result row has an **outcome**:

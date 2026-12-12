@@ -9,7 +9,7 @@
 <style>
 :root{color-scheme:light;--bg:#ffffff;--panel:#ffffff;--ink:#16181d;--ink2:#4a505a;--muted:#7d838c;--line:#e4e4e0;--grid:#f0f0ec;
 --accent:#1d4f91;--accent-soft:#eef3f9;--neg:#2b5c9e;--mid:#f1f1ee;--pos:#b4302f;--brain:#f2f2ef;--brain2:#e7e7e3;
---good:#1f7a4d;--g-know:#2b5c9e;--g-bio:#c2571a;--g-src:#1f7a4d;--good-soft:#9cc9ad;--warn:#c7881a;--none:#8f949c;--crit:#b4302f;--untested:#dcdee1;
+--good:#1f7a4d;--g-know:#2b5c9e;--g-bio:#c2571a;--g-src:#1f7a4d;--good-soft:#9cc9ad;--likely:#86c19c;--unlikely:#e3a09d;--warn:#c7881a;--none:#8f949c;--crit:#b4302f;--untested:#dcdee1;
 --serif:"Source Serif 4","Source Serif Pro",Charter,"Iowan Old Style",Georgia,serif;--sans:"IBM Plex Sans","Helvetica Neue",Arial,sans-serif;
 --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
 *{box-sizing:border-box}
@@ -55,6 +55,17 @@ select,input.f{padding:5px 8px;border:1px solid var(--line);border-radius:2px;ba
 .ccard:hover .n{color:var(--accent)}
 .ccard .n{font-weight:600}
 .legend{display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:12px;color:var(--ink2);margin:6px 0}
+.umleg .legend{font-size:inherit}
+.scorebox{display:flex;gap:18px;align-items:flex-start;margin:6px 0 14px;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.scorenum{font:600 40px/1 var(--serif);min-width:92px}.scorenum small{font:400 13px var(--sans);color:var(--muted);margin-left:2px}
+.scorebox .sub{max-width:640px}
+.gheat text{font-family:var(--sans)}.gheat a:hover text{fill:var(--accent)}
+.gchips{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-end}
+.gchip{display:inline-flex;flex-direction:column;gap:2px;font-style:italic;color:var(--ink);min-width:44px}.gchip:hover{text-decoration:none;color:var(--accent)}
+.gchip .mvbar{height:4px;margin:0;width:100%}
+.papgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 22px;margin-top:10px}
+.papcell{display:block;border-top:1px solid var(--line);padding:8px 0 4px;color:var(--ink)}.papcell:hover{text-decoration:none}.papcell:hover b{color:var(--accent)}
+.papcell b{display:block;font:600 15px/1.3 var(--serif)}.papcell .mvbar{margin:6px 0 2px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:0;margin-right:5px;vertical-align:-1px}
 .gradient{width:160px;height:9px;border-radius:5px;display:inline-block;vertical-align:middle;margin:0 6px}
 svg text{fill:var(--ink2);font-size:11.5px;font-family:inherit}
@@ -85,6 +96,8 @@ dl.kv dt{color:var(--muted)}dl.kv dd{margin:0}
 .mrow:hover{background:var(--accent-soft)}
 .mrow .s{padding:4px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
 .mcell{width:14px;height:14px;border-radius:0;margin:2px}
+.mcell.xs{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.75) 0 2px,transparent 2px 4px)}
+.sptag{display:inline-block;font:500 10.5px/1.3 var(--sans);color:var(--muted);margin:2px 8px 0 0;white-space:nowrap}.sptag i{display:inline-block;width:8px;height:8px;margin-right:3px;vertical-align:0}
 .mhead{display:grid;grid-template-columns:132px 196px repeat(var(--nd),18px) minmax(240px,1fr);align-items:end;position:sticky;top:50px;background:var(--panel);z-index:2;border-bottom:1px solid var(--line)}
 .mhead div.gb{font-size:11px;color:var(--ink2);border-left:2px solid var(--line);padding:2px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;align-self:stretch}
 .mhead div.v{writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;color:var(--ink2);height:96px;padding:2px 0;cursor:pointer;white-space:nowrap}
@@ -168,13 +181,63 @@ section.fig{padding:26px 0 10px;border-bottom:1px solid var(--line)}
 .noumap{height:120px;background:var(--grid)}
 canvas.umap{display:block;cursor:crosshair}
 @media (max-width:900px){.hero{grid-template-columns:1fr}.heroorgan{display:none}.cfh,.cfr{grid-template-columns:160px 1fr 1fr}.stfig{--lc:3}}
+/* annotated papers inside the page (oktopy manuscripts): serif text, colour only for ratings */
+.mbyline{font:14px/1.5 var(--sans);color:var(--ink2);max-width:860px}.mbyline .j{color:var(--ink)}
+.mlic{font:12.5px/1.5 var(--sans);color:var(--muted);margin-top:8px;max-width:860px}
+.msum{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:end;margin:22px 0 8px;padding:14px 0;border-top:1px solid var(--ink);border-bottom:1px solid var(--line)}
+.msum .n{font-size:13px;color:var(--ink2)}.msum .n b{font:600 22px/1 var(--sans);color:var(--ink);margin-right:6px}
+.mvbar{display:flex;height:10px;margin:8px 0 6px;max-width:560px}.mvbar i{display:block;height:100%}
+.mleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--ink2)}
+.mleg span::before{content:"";display:inline-block;width:9px;height:9px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+.mtog{display:flex;gap:14px;font-size:13px;color:var(--ink2)}.mtog label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.ms .doc{max-width:720px;margin-top:20px}
+.ms .doc h2{font:600 21px/1.3 var(--serif);margin:34px 0 6px}
+.ms .doc h3{font:600 17px/1.35 var(--serif);margin:24px 0 4px;color:var(--ink);text-transform:none;letter-spacing:0}
+.ms .doc h4{font:italic 400 16.5px/1.4 var(--serif);margin:18px 0 2px;color:var(--ink2)}
+.ms .txt{margin:0 0 14px;font:17px/1.62 var(--serif)}.ms .txt p{margin:0;hyphens:auto}
+.ms .fig{font-size:15px;line-height:1.55;color:var(--ink2);border-left:2px solid var(--line);padding-left:14px}
+.ms .fig .lab{font:600 12px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px}
+.mslot{font-size:13px;line-height:1.45;margin:-8px 0 14px}
+.mslot .mcard{display:none;border-top:0;border-left:3px solid var(--c);background:color-mix(in srgb,var(--c) 6%,#fff);padding:8px 12px;margin:0 0 6px}
+.mslot .mcard.show,.ms.allnotes .mslot .mcard{display:block}
+.ms.headline.allnotes .mslot .mcard:not(.head){display:none}
+.ms .s.hl{background:color-mix(in srgb,var(--c) 15%,transparent);box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--c) 70%,transparent);cursor:pointer;padding:1px 0}
+.ms .s.hl:hover,.ms .s.hl.on{background:color-mix(in srgb,var(--c) 28%,transparent)}
+.ms .s.rel{text-decoration:underline dotted color-mix(in srgb,var(--muted) 80%,transparent);text-underline-offset:4px;cursor:pointer}
+.ms.norel .s.rel{text-decoration:none;cursor:auto}
+.ms.headline .s.hl:not(.head){background:none;box-shadow:none}
+.ms.headline .mtag:not(.head),.ms.headline .mcard:not(.head){display:none}
+.mtag{font:600 10.5px/1 var(--sans);color:#fff;background:var(--c);padding:2px 4px 1px;margin:0 1px;vertical-align:2px;cursor:pointer;border-radius:2px;white-space:nowrap}
+.mcard{border-top:2px solid var(--c);padding:8px 0 10px;margin-bottom:10px;cursor:pointer;transition:background .2s}
+.mcard.flash{background:color-mix(in srgb,var(--c) 10%,transparent)}
+.mcard .h{display:flex;gap:8px;align-items:baseline;justify-content:space-between}
+.mcard .id{font:500 11.5px/1 var(--mono);color:var(--muted)}
+.mcard .v{font-weight:600;color:var(--c);font-size:12.5px}
+.mcard .st{margin:4px 0 6px;color:var(--ink);font-size:13.5px}
+.mdots{display:inline-flex;gap:2px;margin-left:6px}.mdots i{width:6px;height:6px;border-radius:50%;border:1px solid var(--ink2)}.mdots i.on{background:var(--ink2)}
+.mstrip{display:flex;flex-wrap:wrap;gap:2px;align-items:center;margin:3px 0}.mstrip i{width:9px;height:9px;background:var(--c)}
+.mstrip .sep{width:1px;height:11px;background:var(--line);margin:0 3px}
+.mgrp{color:var(--ink2);font-size:12.5px;margin:3px 0}.mgrp b{font-weight:500;color:var(--ink)}
+.mmore{display:none;color:var(--ink2);font-size:12.5px;margin-top:6px}.mcard.open .mmore{display:block}
+.mgo{font-size:12.5px;margin-top:5px;display:flex;gap:12px;flex-wrap:wrap}
+.mmini{position:fixed;top:70px;right:8px;bottom:40px;width:7px;background:var(--grid)}
+.mmini i{position:absolute;left:0;width:7px;height:3px;background:var(--c);cursor:pointer}
+.munplaced{grid-column:1/-1;border-top:1px solid var(--line);margin-top:30px;padding-top:10px;font-size:13.5px}
+.mnotes .item{display:grid;grid-template-columns:minmax(0,640px) minmax(0,330px);gap:0 44px;border-top:1px solid var(--grid);padding:12px 0}
+.mnotes q{font:italic 16px/1.5 var(--serif);color:var(--ink)}.mnotes .loc{font-size:12.5px;color:var(--muted);display:block;margin-top:4px}
+.mexplain{font-size:14px;line-height:1.55;color:var(--ink2);max-width:760px;border-left:2px solid var(--line);padding:4px 0 4px 14px;margin:18px 0}
+table.midx td .t{font:15.5px/1.4 var(--serif);color:var(--ink)}
+.dpwrap{overflow-x:auto}.dotplot text{font-family:var(--sans)}
+.umctl{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:12.5px;color:var(--ink2)}
+.umctl input[type=range]{width:90px;vertical-align:middle}
+@media (max-width:980px){.mnotes .item{grid-template-columns:1fr}.mmini{display:none}.msum{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <header><div class="bar">
   <a class="brand" href="#home">__BRAND__</a>
   <nav id="nav">
-    <a data-v="home" href="#home">Home</a><a data-v="summary" href="#summary">Story</a><a data-v="claims" href="#claims">Claims</a><a data-v="consensus" href="#consensus">Consensus</a><a data-v="papers" id="navpapers" href="papers/index.html">Papers</a><a data-v="datasets" href="#datasets">Datasets</a><a data-v="cells" href="#cells">Cell types</a><a data-v="genes" href="#genes">Genes</a><a data-v="programmes" href="#programmes">Programmes</a><a data-v="regions" href="#regions">Regions</a><a data-v="overview" href="#overview">Overview</a><a data-v="methods" href="#methods">Methods</a><a data-v="ask" href="#ask">Ask</a><a data-v="graph" href="#graph">Graph</a>
+    <a data-v="home" href="#home">Home</a><a data-v="summary" href="#summary">Story</a><a data-v="claims" href="#claims">Claims</a><a data-v="consensus" href="#consensus">Consensus</a><a data-v="papers" id="navpapers" href="#papers">Papers</a><a data-v="datasets" href="#datasets">Datasets</a><a data-v="cells" href="#cells">Cell types</a><a data-v="genes" href="#genes">Genes</a><a data-v="programmes" href="#programmes">Programmes</a><a data-v="regions" href="#regions">Regions</a><a data-v="overview" href="#overview">Overview</a><a data-v="methods" href="#methods">Methods</a><a data-v="ask" href="#ask">Ask</a><a data-v="graph" href="#graph">Graph</a>
   </nav>
   <div class="search"><input id="q" placeholder="Search claims, genes, cells, datasets…" autocomplete="off"><div id="sres"></div></div>
 </div></header>
@@ -185,11 +248,14 @@ const D = /*__DATA__*/null;
 // field wording (config [atlas], oktopy.atlas); tables a field does not have are empty, and their sections and
 // pages are left out: a field without biology tables gets an atlas of its claims, tests, datasets and genes
 const F = D.field || {};
+const NOUN = F.noun || "atlas", NOUN_C = NOUN[0].toUpperCase() + NOUN.slice(1);  // what the page calls itself
+if (D.genes_cols) { const c = D.genes_cols, ks = Object.keys(c); D.genes = c.gene.map((_, i) => Object.fromEntries(ks.map(k => [k, c[k][i]]))); delete D.genes_cols; }
 for (const [k, v] of Object.entries({prog: [], comp: [], region: [], spec: [], gen: [], het: [], themes: [], genes: [], gsea: [],
   anat: [], sites: {}, programmes: {}, links: {}, background: [], statements: [], relations: [], cell_order: ["ALL"]})) if (D[k] == null) D[k] = v;
-const NAV_OFF = {summary: !D.synthesis, programmes: !D.prog.length, consensus: !D.statements.length, papers: !D.papers_href, regions: !(D.region || []).length};
-if (D.papers_href) document.getElementById("navpapers").href = D.papers_href;
+const NAV_OFF = {summary: !D.synthesis, programmes: !D.prog.length, consensus: !D.statements.length, papers: !(D.manuscripts || D.papers_href), regions: !(D.region || []).length};
+if (!D.manuscripts && D.papers_href) document.getElementById("navpapers").href = D.papers_href;
 document.querySelectorAll("#nav a").forEach(a => { if (NAV_OFF[a.dataset.v]) a.style.display = "none"; });
+const GCONS = D.gene_contrasts || [], geneState = {con: (D.gene_contrasts || [])[0]?.code || null};  // pooled DE per comparison (oktopy atlas gene_meta)
 const CASES = F.disease || "cases", MAIN = F.main_contrast || "case_vs_control";
 // ------------------------------------------------------------------ indexes
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -202,12 +268,27 @@ const P = Object.fromEntries(D.papers.map(p => [p.id, p]));
 const ST = Object.fromEntries(D.statements.map(s => [s.statement_id, s]));
 const EV_C = {}, EV_D = {};
 for (const e of D.evidence) { (EV_C[e.c] ??= []).push(e); (EV_D[e.d] ??= []).push(e); }
-// group comparisons ([groups], oktopy.groups) and the other species' tests ([tests] cross_species): context on the
-// claim page only; never counted in ratings, summaries or the dataset pages
+// group comparisons ([groups], oktopy.groups) and the other species' tests ([tests] cross_species): shown on the
+// claim page and as hatched cells of the claims matrix; never counted in the claim's own rating, summaries or the
+// dataset pages
 const GRPD = D.groups || {};
 if (Array.isArray(GRPD.by)) GRPD.by = Object.fromEntries(GRPD.by.map(k => [k, k]));
 const SPT_C = {};
 for (const e of (GRPD.species_tests || [])) (SPT_C[e.c] ??= []).push(e);
+// the support score's rating in the other species ([tests] cross_species with [rating] scheme = "score"): one per
+// target model, shown beside the claim's own rating and never merged into it
+const SPR_C = {}, RGR_C = {}, RGT_C = {};
+for (const r of (GRPD.species_rating || [])) (SPR_C[r.c] ??= []).push(r);
+// [rating] region_scope = "claimed": a claim is rated in the region(s) it names; each other region it was tested in
+// gets a rating of its own (RGR_C), from one test per dataset and region (RGT_C), to show whether the claim extends
+const REGION_SCOPE = !!GRPD.region_scope;
+for (const r of (GRPD.region_rating || [])) (RGR_C[r.c] ??= []).push(r);
+for (const e of (GRPD.region_tests || [])) (RGT_C[e.c] ??= []).push(e);
+const scoreTxt = r => r.score != null && r.score !== "" && !isNaN(+r.score) ? ` ${Math.round(+r.score)}` : "";
+const scTag = (r, kind) => `<span class="sptag" title="Tested in ${esc(r.target)} (${kind}, rated apart): ${esc(r.verdict)}${scoreTxt(r) ? `, support score${scoreTxt(r)}` : ""}, ${r.k} dataset${r.k == 1 ? "" : "s"}"><i style="background:${VCOL(r.verdict)}"></i>${esc(r.target)}${scoreTxt(r)}</span>`;
+const spMini = c => [...(RGR_C[c.id] || []).map(r => scTag(r, "other region")), ...(SPR_C[c.id] || []).map(r => scTag(r, "other species"))].join("");
+const hasScope = c => !!(SPR_C[c.id] || RGR_C[c.id]);
+const SPT_INF = e => e && e.o !== "not_testable" && e.z != null;
 const GRP_OF = {}, GDIFF_OF = {};
 for (const g of (GRPD.group || [])) ((GRP_OF[g.claim_id] ??= {})[g.grouping] ??= {})[g.grp] = g;
 for (const g of (GRPD.diff || [])) (GDIFF_OF[g.claim_id] ??= {})[g.grouping] = g;
@@ -231,9 +312,9 @@ function divColor(v, max) { if (v == null || isNaN(v)) return css("--untested");
 function signColor(v) { return v < 0 ? css("--neg") : css("--pos"); }
 const tip = (title, rows) => `<b>${esc(title)}</b>` + (rows || []).filter(Boolean).map(r => `<br>${r}`).join("");
 const attr = (t, h) => (t ? ` data-tip="${esc(t)}"` : "") + (h ? ` data-href="${esc(h)}"` : "");
-const VORDER = ["Supported", "Supported (no effect)", "Partly supported", "No effect", "Inconclusive", "Contradicted", "Untested"];
+const VORDER = ["Supported", "Supported (no effect)", "Likely supported", "Partly supported", "No effect", "Inconclusive", "Likely not", "Contradicted", "Untested"];
 const CORDER = ["High", "Moderate", "Low", "Very low"];
-const VCOL = v => /^Supported/.test(v) ? "var(--good)" : /Partly/.test(v) ? "var(--warn)" : /Contradicted/.test(v) ? "var(--crit)" : /Untested/.test(v) || !v ? "var(--untested)" : "var(--none)";
+const VCOL = v => /^Likely supported/.test(v) ? "var(--likely)" : /^Likely not/.test(v) ? "var(--unlikely)" : /^Supported/.test(v) ? "var(--good)" : /Partly/.test(v) ? "var(--warn)" : /Contradicted/.test(v) ? "var(--crit)" : /Untested/.test(v) || !v ? "var(--untested)" : "var(--none)";
 const certDots = c => { const n = 4 - Math.max(0, CORDER.indexOf(c)); return `<span class="cdots" title="${esc(c || "")} certainty">${[0, 1, 2, 3].map(i => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</span>`; };
 const tierOf = c => `${c.verdict || "Untested"} · ${(c.certainty || "Very low").toLowerCase()}`;
 const ratingBadge = c => `<span class="badge" style="white-space:nowrap"><i style="background:${VCOL(c.verdict)}"></i>${esc(c.verdict || "Untested")}</span> ${certDots(c.certainty || "Very low")}`;
@@ -524,14 +605,16 @@ pages.home = () => {
     ${bands.map(st => `<h3>${esc(st.label)}</h3>${stmtFigure(SYNTH.statements.filter(x => x.stratum === st.stratum))}`).join("")}
     <div class="note"><a href="#summary">Read the story behind these statements →</a></div></section>` : ""}
   <section class="fig"><div class="fighead"><span class="fignum">Figure ${SYNTH ? 3 : 2}</span><h2>Cell by cell</h2><p>The claims about each cell type, by species: the arrow is the direction of its share in the supported composition claims, the bar the ratings of all its claims. Click a row for the cell type.</p></div>${cellFigure()}</section>
+  ${HAS_MS ? `<section class="fig"><div class="fighead"><span class="fignum">Papers</span><h2>Read the claims where they were made</h2><p>Each paper with the sentences its claims come from highlighted in the colour of their rating. Click a paper.</p></div>
+    <div class="papgrid">${Object.values(MS).sort((a, b) => (a.meta.first_author || a.paper).localeCompare(b.meta.first_author || b.paper)).map(p => `<a class="papcell" href="#paper/${enc(p.paper)}"><b>${esc(p.meta.first_author || p.paper)} ${esc(p.meta.year || "")}</b><span class="sub">${Object.keys(p.claims).length} claims · ${p.mode === "full" ? "full text" : "claims and quotes"}</span>${mvbar(Object.values(p.claims).map(c => c.verdict), false)}</a>`).join("")}</div></section>` : ""}
   <section class="fig"><div class="fighead"><span class="fignum">How</span><h2>From papers to ratings</h2></div>${PIPE()}
-    <div class="readon"><a href="#methods">Methods: how every step was done →</a>${D.papers_href ? `<a href="${esc(D.papers_href)}">Read the papers with their claims highlighted →</a>` : ""}<a href="#claims">All claims →</a><a href="#datasets">The datasets →</a></div></section>`;
+    <div class="readon"><a href="#methods">Methods: how every step was done →</a>${PAPERS_HREF ? `<a href="${esc(PAPERS_HREF)}">Read the papers with their claims highlighted →</a>` : ""}<a href="#claims">All claims →</a><a href="#datasets">The datasets →</a></div></section>`;
 };
 
 // ------------------------------------------------------------------ embeddings (results/umaps, oktopy.atlas)
 const UMAP = D.umaps || {};
-const umapState = {by: "class"};
-function umapCanvas(ds, w, h, o = {}) { return UMAP[ds] ? `<canvas class="umap" data-umap="${esc(ds)}" data-by="${esc(o.by || "class")}" width="${w}" height="${h}" style="width:${w}px;height:${h}px;max-width:100%"></canvas>` : ""; }
+const umapState = {by: "class", r: 1.6, fs: 12, labels: true, size: 560};  // dataset page: colour, dot size, label size, labels on the plot, width
+function umapCanvas(ds, w, h, o = {}) { return UMAP[ds] ? `<canvas class="umap${o.main ? " main" : ""}" data-umap="${esc(ds)}" data-by="${esc(o.by || "class")}" width="${w}" height="${h}" style="width:${w}px;height:${h}px;max-width:100%"></canvas>` : ""; }
 const UMAP_CAT = ["#1d4f91", "#c2571a", "#1f7a4d", "#6a3fa0", "#bf3b3b", "#b39c3e", "#2a8a99", "#8a5a33", "#d15c94", "#5c6670", "#7fadde", "#e8a06c", "#80c59b", "#ab8fd4", "#db7470", "#cfbb68"];
 function umapColors(u, by) {
   if (by === "class") return u.classes.map(cellCol);
@@ -545,8 +628,18 @@ function drawUmaps() {
     const dpr = window.devicePixelRatio || 1, W = +cv.getAttribute("width"), H = +cv.getAttribute("height");
     cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, W, H);
     const pad = 4, sx = (W - 2 * pad) / 1000, sy = (H - 2 * pad) / 1000, s = Math.min(sx, sy), ox = pad + (W - 2 * pad - 1000 * s) / 2, oy = pad + (H - 2 * pad - 1000 * s) / 2;
-    const r = W > 300 ? 1.6 : 1.1; g.globalAlpha = .75;
+    const main = cv.classList.contains("main"), r = main ? umapState.r : W > 300 ? 1.6 : 1.1; g.globalAlpha = .75;
     for (let i = 0; i < u.x.length; i++) { g.fillStyle = cols[u[key][i]] || "#999"; g.fillRect(ox + u.x[i] * s - r / 2, oy + (1000 - u.y[i]) * s - r / 2, r, r); }
+    g.globalAlpha = 1;
+    const names = by === "class" ? u.classes : by === "authors" ? u.authors : u.disease;
+    if (main && umapState.labels && names.length <= 40) {  // each group's name at its median position
+      const pts = {}; for (let i = 0; i < u.x.length; i++) (pts[u[key][i]] ??= []).push(i);
+      const med = a => { const b = a.slice().sort((x, y) => x - y); return b[b.length >> 1]; };
+      g.font = `500 ${umapState.fs}px ${getComputedStyle(document.body).getPropertyValue("--sans") || "sans-serif"}`; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
+      for (const [k, l] of Object.entries(pts)) { if (l.length < u.x.length * .004) continue;
+        const x = ox + med(l.map(i => u.x[i])) * s, y = oy + (1000 - med(l.map(i => u.y[i]))) * s, t = names[k];
+        g.lineWidth = 3.5; g.strokeStyle = "rgba(255,255,255,.92)"; g.strokeText(t, x, y); g.fillStyle = "#16181d"; g.fillText(t, x, y); }
+    }
     cv._pts = {ox, oy, s};
   });
 }
@@ -564,20 +657,184 @@ function umapSection(id) {
   const u = UMAP[id]; if (!u) return "";
   return `<section class="card"><div class="sechead"><div><h2>Cells of this dataset</h2><p>${u.x.length.toLocaleString()} of ${u.n_cells_total.toLocaleString()} cells shown in a UMAP (${esc(u.source)}). Colours: the harmonised cell classes, the same on every page, or the authors' own labels, or the diagnosis.</p></div>
     <div class="controls">Colour by <select onchange="umapState.by=this.value;rerender()">${[["class", "cell class"], ["authors", "authors' labels"], ["disease", "diagnosis"]].map(([k, t]) => `<option value="${k}" ${k === umapState.by ? "selected" : ""}>${t}</option>`).join("")}</select></div></div>
-    <div class="two"><div>${umapCanvas(id, 560, 460, {by: umapState.by})}</div><div>${umapLegend(id, umapState.by)}</div></div></section>`;
+    <div class="umctl"><label>Dot size <input type="range" min="0.5" max="6" step="0.25" value="${umapState.r}" oninput="umapState.r=+this.value;drawUmaps()"></label>
+    <label>Label size <input type="range" min="9" max="22" step="1" value="${umapState.fs}" oninput="umapState.fs=+this.value;document.querySelectorAll('.umleg').forEach(x=>x.style.fontSize=this.value+'px');drawUmaps()"></label>
+    <label><input type="checkbox" ${umapState.labels ? "checked" : ""} onchange="umapState.labels=this.checked;drawUmaps()"> Names on the plot</label>
+    <label>Plot size <select onchange="umapState.size=+this.value;rerender()">${[[460, "small"], [560, "medium"], [760, "large"]].map(([v, t]) => `<option value="${v}" ${v === umapState.size ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
+    <div class="two" style="grid-template-columns:${umapState.size > 600 ? "minmax(0,3fr) minmax(0,1fr)" : ""}"><div>${umapCanvas(id, umapState.size, Math.round(umapState.size * .82), {by: umapState.by, main: true})}</div><div class="umleg" style="font-size:${umapState.fs}px">${umapLegend(id, umapState.by)}</div></div></section>`;
 }
 
 // ------------------------------------------------------------------ methods
+// ------------------------------------------------------------------ annotated papers (oktopy manuscripts) inside the page
+const MS = D.manuscripts || {};
+const HAS_MS = Object.keys(MS).length > 0;
+const paperHref = (p, claim) => MS[p] ? `#paper/${enc(p)}${claim ? "/" + enc(claim) : ""}` : D.papers_href ? `${D.papers_href.replace(/index\.html$/, "")}${enc(p)}.html${claim ? "#" + enc(claim) : ""}` : "";
+const PAPERS_HREF = HAS_MS ? "#papers" : D.papers_href || "";
+const MVC = v => /^Likely supported/.test(v || "") ? "var(--likely)" : /^Likely not/.test(v || "") ? "var(--unlikely)" : /^Supported/.test(v || "") ? "var(--good)" : /Partly/.test(v || "") ? "var(--warn)" : /Contradicted/.test(v || "") ? "var(--crit)" : !v || /Untested/.test(v) ? "var(--untested)" : "var(--none)";
+const MVORDER = ["Supported", "Supported (no effect)", "Likely supported", "Partly supported", "Inconclusive", "No effect", "Likely not", "Contradicted", "Untested"];
+const MOC = o => ({reproduced: "var(--good)", direction_only: "var(--warn)", not_reproduced: "var(--none)", contradicted: "var(--crit)"}[o] || "var(--untested)");
+const MOL = {reproduced: "reproduced", direction_only: "same direction only", not_reproduced: "not reproduced", contradicted: "contradicted", not_testable: "not testable"};
+const MCERT = ["High", "Moderate", "Low", "Very low"];
+const mdots = c => { const n = 4 - Math.max(0, MCERT.indexOf(c || "Very low")); return `<span class="mdots" title="${esc(c || "Very low")} certainty">${[0, 1, 2, 3].map(i => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</span>`; };
+function mvbar(vs, legend = true) {
+  const n = {}; for (const v of vs) n[v] = (n[v] || 0) + 1;
+  const ks = MVORDER.filter(v => n[v]).concat(Object.keys(n).filter(v => !MVORDER.includes(v)));
+  return `<div class="mvbar">${ks.map(v => `<i style="width:${100 * n[v] / vs.length}%;background:${MVC(v)}" title="${esc(v)}: ${n[v]}"></i>`).join("")}</div>` +
+    (legend ? `<div class="mleg">${ks.map(v => `<span style="--c:${MVC(v)}">${esc(v)} ${n[v]}</span>`).join("")}</div>` : "");
+}
+function mGroupLine(c) {
+  const g = c.groups.comparison || c.groups.model || c.groups.species;
+  if (!g || !g.length) return "";
+  return `<div class="mgrp">${g.map(x => `<b>${esc(x.g)}</b> ${esc(x.call)} <span style="color:var(--muted)">(${x.k})</span>`).join(" · ")}</div>`;
+}
+function mCard(doc, c) {
+  const t = c.tests.filter(x => x.o !== "not_testable");
+  const own = t.filter(x => x.role !== "other_species"), other = t.filter(x => x.role === "other_species");
+  const rep = own.filter(x => x.o === "reproduced").length;
+  const sq = l => l.map(x => `<i style="--c:${MOC(x.o)}" title="${esc(x.d)}${x.con ? " (" + esc(x.con) + ")" : ""}: ${MOL[x.o] || x.o}"></i>`).join("");
+  const head = /headline/i.test(c.centrality || ""), why = (D.untested || {})[c.id];
+  return `<div class="mcard${head ? " head" : ""}" id="mcard-${esc(c.id)}" style="--c:${MVC(c.verdict)}" data-claim="${esc(c.id)}">
+    <div class="h"><span class="v">${esc(c.verdict)}${mdots(c.certainty)}</span><span class="id">${esc(c.id.replace(doc.paper + "-", ""))}${head ? " · headline" : ""}</span></div>
+    <div class="st">${esc(c.statement)}</div>
+    ${t.length ? `<div class="mstrip">${sq(own)}${other.length ? `<span class="sep"></span>${sq(other)}` : ""}</div>
+    <div class="mgrp">${own.length ? `reproduced in ${rep} of ${own.length} datasets tested` : "no test in the claim's species"}${other.length ? ` · ${other.length} tests in the other species${SPR_C[c.id] ? "" : " (context)"}` : ""}</div>${hasScope(c) ? `<div class="mgrp">Beyond its scope: ${spMini(c)}</div>` : ""}${mGroupLine(c)}` :
+    `<div class="mgrp">Not tested${why ? `: ${esc(why[1])}` : " in the harmonised datasets."}</div>`}
+    <div class="mmore">${c.reasons ? esc(c.reasons) : ""}</div>
+    <div class="mgo"><a href="#claim/${enc(c.id)}">Evidence across datasets →</a>${c.statements.map(s => `<a href="#statement/${enc(s.id)}" title="${esc(s.t)}">${esc(s.id)} · ${esc(s.v || "")}</a>`).join("")}</div></div>`;
+}
+function mHeader(doc, kicker) {
+  const m = doc.meta || {}, au = doc.authors || [];
+  const auth = au.length ? (au.length > 8 ? au.slice(0, 7).join(", ") + ", … " + au[au.length - 1] : au.join(", ")) : (m.first_author ? m.first_author + " et al." : "");
+  return `<div class="kicker">${kicker}</div><h1>${esc(doc.title || m.title)}</h1>
+  <div class="mbyline">${esc(auth)}<br><span class="j">${esc(doc.journal || m.journal)}</span> ${esc(doc.year || m.year)}${m.doi ? ` · <a href="https://doi.org/${esc(m.doi)}" target="_blank" rel="noopener">doi:${esc(m.doi)}</a>` : ""}${doc.pmcid ? ` · <a href="https://pmc.ncbi.nlm.nih.gov/articles/${esc(doc.pmcid)}/" target="_blank" rel="noopener">${esc(doc.pmcid)}</a>` : ""}</div>`;
+}
+const msState = {head: false, rel: true, all: false};
+const mToggles = () => `<div class="mtog"><label><input type="checkbox" ${msState.head ? "checked" : ""} onchange="msState.head=this.checked;this.closest('.ms').classList.toggle('headline',this.checked)"> Headline claims only</label><label><input type="checkbox" ${msState.rel ? "checked" : ""} onchange="msState.rel=this.checked;this.closest('.ms').classList.toggle('norel',!this.checked)"> Related sentences</label><label><input type="checkbox" ${msState.all ? "checked" : ""} onchange="msState.all=this.checked;this.closest('.ms').classList.toggle('allnotes',this.checked)"> Show all notes</label></div>`;
+function msFull(doc) {
+  const claims = doc.claims, main = doc.main || {}, related = doc.related || {};
+  const at = {}, first = {}, rel = {};
+  for (const [id, hits] of Object.entries(main)) { hits.forEach(([b, s]) => ((at[b] ??= {})[s] ??= []).push(id)); first[id] = hits[0][0]; }
+  for (const [id, hits] of Object.entries(related)) hits.forEach(([b, s]) => ((rel[b] ??= {})[s] ??= []).push(id));
+  const cardsAt = {}; for (const [id, b] of Object.entries(first)) (cardsAt[b] ??= []).push(id);
+  const rank = id => (/headline/i.test(claims[id]?.centrality || "") ? 0 : 1);
+  const ids = Object.keys(claims), short = x => x.replace(doc.paper + "-", "");
+  let out = mHeader(doc, "Annotated paper") + `<div class="mlic">${doc.licence_url ? `<a href="${esc(doc.licence_url)}" target="_blank" rel="noopener">${esc(String(doc.licence).toUpperCase())}</a>` : esc(String(doc.licence).toUpperCase())}. ${esc(doc.licence_text)} Text from Europe PMC; references to the bibliography, tables and equations removed. Highlights, tags and notes added by oktopy (${esc(doc.generated)}): they are this project's re-tests, not the authors'.</div>
+  <div class="msum"><div><div class="n"><b>${ids.length}</b>claims extracted from this paper · ${Object.keys(main).length} highlighted where they are made · click a highlighted sentence or its tag to open its note</div>${mvbar(ids.map(i => claims[i].verdict))}</div>${mToggles()}</div>
+  <div class="doc">`;
+  doc.blocks.forEach((b, bi) => {
+    if (b.k === "h") { const h = Math.min(4, b.lv + 1); out += `<h${h}>${esc(b.t)}</h${h}>`; return; }
+    const sents = b.s.map((s, si) => {
+      const here = (at[bi] || {})[si] || [], r = ((rel[bi] || {})[si] || []).filter(x => !here.includes(x));
+      if (here.length) {
+        here.sort((a, c) => rank(a) - rank(c));
+        const c0 = claims[here[0]], head = here.some(x => rank(x) === 0);
+        return `<span class="s hl${head ? " head" : ""}" data-claims="${here.join(" ")}" style="--c:${MVC(c0.verdict)}">${esc(s)}</span>${here.map(x => `<span class="mtag${rank(x) === 0 ? " head" : ""}" data-claim="${esc(x)}" style="--c:${MVC(claims[x].verdict)}" title="${esc(claims[x].statement)} — ${esc(claims[x].verdict)}">${esc(short(x))}</span>`).join("")}`;
+      }
+      if (r.length) return `<span class="s rel" data-claims="${r.join(" ")}" title="Related to ${esc(r.map(short).join(", "))}: names the claim's genes and cell type">${esc(s)}</span>`;
+      return `<span class="s">${esc(s)}</span>`;
+    }).join(" ");
+    out += `<div class="txt${b.k === "fig" ? " fig" : ""}">${b.k === "fig" ? `<span class="lab">${esc(b.lab)}</span>` : ""}<p>${sents}</p></div>`;
+    if (cardsAt[bi]) out += `<div class="mslot">${cardsAt[bi].sort((a, c) => rank(a) - rank(c)).map(id => mCard(doc, claims[id])).join("")}</div>`;
+  });
+  if ((doc.unplaced || []).length) out += `<div class="munplaced"><div class="kicker">Not found in the text</div>${doc.unplaced.map(id => `<div style="margin:8px 0">${mCard(doc, claims[id])}<span class="sub">Quote: “${esc(claims[id].quote)}” · ${esc(claims[id].location)}</span></div>`).join("")}</div>`;
+  const total = doc.blocks.length;
+  return out + `</div><div class="mmini">${Object.entries(first).map(([id, b]) => `<i style="top:${(100 * b / total).toFixed(2)}%;--c:${MVC(claims[id].verdict)}" data-claim="${esc(id)}" title="${esc(claims[id].statement)}"></i>`).join("")}</div>`;
+}
+function msNotes(doc) {
+  const claims = Object.values(doc.claims);
+  return mHeader(doc, "Claims of this paper") + `<div class="mexplain">The full text of this article is not openly licensed for reuse (${esc(doc.reason)}), so it is not reproduced here. Read it at the publisher${doc.meta?.doi ? ` (<a href="https://doi.org/${esc(doc.meta.doi)}" target="_blank" rel="noopener">doi:${esc(doc.meta.doi)}</a>)` : ""}. Below, each claim this project extracted, with a short quote (at most 15 words) and where to find it in the paper.</div>
+  <div class="msum"><div><div class="n"><b>${claims.length}</b>claims extracted from this paper</div>${mvbar(claims.map(c => c.verdict))}</div></div>
+  <div class="mnotes">${claims.map(c => `<div class="item"><div><q>${esc(c.quote)}</q><span class="loc">${esc(c.location)}</span></div><div>${mCard(doc, c)}</div></div>`).join("")}</div>`;
+}
+pages.papers = () => {
+  const ps = Object.values(MS).sort((a, b) => (a.meta.first_author || a.paper).localeCompare(b.meta.first_author || b.paper));
+  const full = ps.filter(p => p.mode === "full").length;
+  return `<div class="kicker">Annotated papers</div><h1>The papers behind the claims</h1>
+  <p class="lead">Each paper with every sentence a claim was taken from highlighted, coloured by how the claim fared when re-tested across datasets. ${full} of ${ps.length} papers are openly licensed and shown in full; the others as a list of their claims with short quotes.</p>
+  <div class="mleg" style="margin:14px 0 4px">${MVORDER.map(v => `<span style="--c:${MVC(v)}">${esc(v)}</span>`).join("")}</div>
+  <table class="midx"><thead><tr><th>Paper</th><th>Claims and their ratings</th><th>Shown as</th></tr></thead><tbody>${ps.map(p => { const vs = Object.values(p.claims).map(c => c.verdict);
+    return `<tr data-href="#paper/${enc(p.paper)}"><td><div class="t">${esc(p.title || p.meta.title)}</div><div class="sub">${esc(p.meta.first_author)} ${esc(p.meta.year)} · ${esc(p.meta.journal)}</div></td>
+    <td style="width:340px"><div class="sub">${vs.length} claims</div>${mvbar(vs, false)}</td><td class="sub" style="width:130px">${p.mode === "full" ? "full text, annotated" : "claims and quotes"}</td></tr>`; }).join("")}</tbody></table>`;
+};
+pages.paper = id => {
+  const doc = MS[id]; if (!doc) return `<div class="empty">No annotated version of ${esc(id)}.</div>`;
+  const m = doc.meta || {};
+  return `<div class="ms${msState.head ? " headline" : ""}${msState.rel ? "" : " norel"}${msState.all ? " allnotes" : ""}"><div class="crumb"><a href="#papers">Papers</a> › ${esc((m.first_author || id) + " " + (m.year || ""))}</div>${doc.mode === "full" ? msFull(doc) : msNotes(doc)}</div>`;
+};
+function msFocus(id, scroll) {
+  const cd = document.getElementById("mcard-" + id); if (!cd) return;
+  document.querySelectorAll(".ms .s.on").forEach(x => x.classList.remove("on"));
+  const hl = document.querySelectorAll(`.ms .s.hl[data-claims~="${CSS.escape(id)}"]`);
+  hl.forEach(x => x.classList.add("on"));
+  cd.classList.add("show", "flash"); setTimeout(() => cd.classList.remove("flash"), 1400);
+  if (scroll) (hl[0] || cd).scrollIntoView({behavior: "smooth", block: "center"});
+}
+document.addEventListener("click", e => {
+  if (!e.target.closest?.(".ms") || e.target.closest("a,input,label")) return;
+  const t = e.target.closest("[data-claim],.s.hl,.s.rel");
+  const cd = e.target.closest(".mcard"); if (cd) { cd.classList.toggle("open"); return; }
+  if (t) {  // a highlighted sentence or its tag: open its notes under the paragraph, or close them when open
+    const ids = t.dataset.claim ? [t.dataset.claim] : t.dataset.claims.split(" ");
+    const cards = ids.map(i => document.getElementById("mcard-" + i)).filter(Boolean);
+    if (t.closest(".mmini") || t.classList.contains("rel") || !cards.every(c => c.classList.contains("show"))) { ids.forEach((i, k) => msFocus(i, k === 0 && (!!t.closest(".mmini") || t.classList.contains("rel")))); }
+    else { cards.forEach(c => c.classList.remove("show")); document.querySelectorAll(".ms .s.on").forEach(x => x.classList.remove("on")); }
+  }
+});
+
+// ------------------------------------------------------------------ cell-type annotation of a dataset (results/celltypes)
+const CT = D.celltypes || {};
+function dotplot(ds) {
+  const t = CT[ds]; if (!t || !t.genes?.length) return "";
+  const cw = 19, rh = 21, lw = 190, th = 74, W = lw + t.genes.length * cw + 10, H = th + t.classes.length * rh + 8;
+  const gmax = t.genes.map((g, j) => Math.max(1e-9, ...t.classes.map((c, i) => t.mean[i][j])));
+  const ramp = v => { const a = [242, 242, 239], b = [29, 79, 145], k = Math.max(0, Math.min(1, v)); return `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * k)).join(",")})`; };
+  let s = `<svg class="dotplot" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Marker genes by cell class">`;
+  t.genes.forEach((g, j) => { const x = lw + j * cw + cw / 2;
+    s += `<text x="${x}" y="${th - 6}" transform="rotate(-60 ${x} ${th - 6})" font-size="11" font-style="italic" fill="var(--ink2)">${esc(g)}</text>`; });
+  t.classes.forEach((c, i) => { const y = th + i * rh + rh / 2;
+    s += `<g transform="translate(4 ${y - 8})">${glyph(c, 16).replace("<svg", "<svg x=\"0\" y=\"0\"")}</g><text x="24" y="${y + 4}" font-size="12" fill="var(--ink)">${esc(c)}</text><text x="${lw - 8}" y="${y + 4}" font-size="10.5" text-anchor="end" fill="var(--muted)">${(t.n_cells?.[c] ?? "").toLocaleString()}</text>`;
+    t.genes.forEach((g, j) => { const x = lw + j * cw + cw / 2, own = t.gene_class?.[g] === c;
+      if (own) s += `<rect x="${x - cw / 2 + .5}" y="${y - rh / 2 + .5}" width="${cw - 1}" height="${rh - 1}" fill="none" stroke="var(--line)"/>`;
+      const f = t.frac[i][j], r = Math.sqrt(Math.max(0, f)) * 8.5;
+      if (r > .4) s += `<circle cx="${x}" cy="${y}" r="${r.toFixed(2)}" fill="${ramp(t.mean[i][j] / gmax[j])}" data-tip="<b>${esc(g)}</b> in ${esc(c)}<br>${Math.round(100 * f)}% of cells · mean ${t.mean[i][j].toFixed(2)} log1p CP10k${t.gene_class?.[g] ? `<br>marker of ${esc(t.gene_class[g])}` : ""}"/>`; }); });
+  s += `</svg>`;
+  const sz = [.25, .5, .75, 1].map(f => `<span><svg width="20" height="20"><circle cx="10" cy="10" r="${(Math.sqrt(f) * 8.5).toFixed(1)}" fill="var(--ink2)"/></svg>${f * 100}%</span>`).join("");
+  return `<div class="dpwrap">${s}</div><div class="legend">Share of cells expressing: ${sz}<span style="margin-left:14px">Mean expression, scaled per gene: <i style="background:${ramp(.1)}"></i>low <i style="background:${ramp(1)}"></i>high</span><span>Boxed: the class the gene marks</span></div>`;
+}
+function annotationSection(id) {
+  const t = CT[id]; if (!t) return "";
+  const a = t.annotation || {}, mc = a.marker_check;
+  const rows = (a.mapping || []);
+  return `<section class="card"><div class="sechead"><div><h2>How the cells were annotated</h2><p>${esc(a.method || "")}</p></div></div>
+  <div class="two"><div><dl class="kv"><dt>Labels used</dt><dd>${esc(a.label_column || "–")}${a.n_author_labels ? ` · ${a.n_author_labels} author labels mapped to ${t.classes.length} classes` : ""}</dd>
+  ${mc ? `<dt>Marker check</dt><dd>${mc.value != null ? `<b>${esc(typeof mc.value === "number" ? (mc.value <= 1 ? Math.round(mc.value * 100) + "%" : mc.value) : mc.value)}</b> ` : ""}${esc(mc.text || mc.metric || "")}</dd>` : ""}
+  ${a.notes ? `<dt>Notes</dt><dd>${esc(a.notes)}</dd>` : ""}</dl>
+  ${rows.length ? `<details><summary class="sub" style="cursor:pointer">The authors' labels and the class each was given (${rows.length})</summary><table><thead><tr><th>Authors' label</th><th>Class</th><th class="num">Cells</th></tr></thead><tbody>${rows.map(([l, c, n]) => `<tr><td>${esc(l)}</td><td>${glyph(c, 13)} ${esc(c)}</td><td class="num">${(+n).toLocaleString()}</td></tr>`).join("")}</tbody></table></details>` : ""}</div>
+  <div><h3 style="margin-top:0">Markers of each class</h3>${dotplot(id)}</div></div></section>`;
+}
+// human claims tested in an animal dataset (and the reverse): context, outside the rating
+function speciesSection(id) {
+  const l = (GRPD.species_tests || []).filter(e => e.d === id); if (!l.length) return "";
+  const inf = l.filter(e => e.o !== "not_testable"), n = {}; inf.forEach(e => n[e.o] = (n[e.o] || 0) + 1);
+  const sp = spOfD(DS[id] || {}), other = sp === "mouse" ? "human" : "mouse";
+  return `<section class="card"><h2>${other === "human" ? "Human" : "Mouse"} claims tested here, as context</h2><p class="sub">${l.length} claims made in ${other} studies were tested on this dataset's counterpart comparison; ${inf.length} could be tested. These tests are shown beside each claim and do not count in its rating.</p>
+  ${outLegend(["reproduced", "direction_only", "not_reproduced", "contradicted"])}${stacked([{label: `${inf.length} informative tests`, segs: ["reproduced", "direction_only", "not_reproduced", "contradicted"].map(k => ({n: n[k] || 0, color: OUT[k][1], label: OUT[k][0]}))}], {width: 480, labelW: 130})}
+  <details><summary class="sub" style="cursor:pointer">The tests (${inf.length})</summary><table><thead><tr><th>Claim</th><th>Outcome</th><th>Compared</th><th>z</th><th>Statement</th></tr></thead><tbody>${inf.sort((a, b) => OUTK.indexOf(a.o) - OUTK.indexOf(b.o)).map(e => `<tr data-href="#claim/${enc(e.c)}"><td class="sub">${esc(e.c)}</td><td>${badge(e.o)}</td><td class="sub">${esc(e.con || "")}</td><td class="num">${f2(e.z)}</td><td>${esc(C[e.c]?.statement || "")}</td></tr>`).join("")}</tbody></table></details></section>`;
+}
+// why a test could not run, in plain words
+const noteText = n => String(n || "").replace(/^contrast 'within' with template '([^']+)' handled in a later pass$/, (m, t) => `no donor-level test for a within-sample claim of this design (${t.replace(/_/g, " ")})`)
+  .replace(/^template '([^']+)' handled in a later pass$/, (m, t) => t === "not_testable" ? "judged not testable in expression data when the claim was extracted" : `no donor-level test for this kind of claim (${t.replace(/_/g, " ")})`);
+
 pages.methods = () => {
   const s = D.stats, pub = D.claims.filter(c => !isF(c));
   const types = {}; pub.forEach(c => types[c.claim_type] = (types[c.claim_type] || 0) + 1);
   const papers = D.papers.filter(p => pub.some(c => c.paper === p.id));
   const byPaper = id => pub.filter(c => c.paper === id);
-  return `<div class="kicker">Methods</div><h1>How this atlas was made</h1><p class="lead">From the published papers to a rating for each claim: what was done at every step, with the numbers of this build. The engine is <a href="https://github.com/sergiomarco25/oktopy" target="_blank" rel="noopener">oktopy</a>; every step can be re-run from the project repository.</p>
+  return `<div class="kicker">Methods</div><h1>How this ${esc(NOUN)} was made</h1><p class="lead">From the published papers to a rating for each claim: what was done at every step, with the numbers of this build. The engine is <a href="https://github.com/sergiomarco25/oktopy" target="_blank" rel="noopener">oktopy</a>; every step can be re-run from the project repository.</p>
   ${PIPE()}
-  <section class="card"><div class="mnum">1</div><h2>Papers</h2><p class="mtxt">The field's main single-cell and single-nucleus studies, read in full. For each paper the main conclusions were extracted as claims. ${D.papers_href ? `<a href="${esc(D.papers_href)}">Each paper can be read with the sentences its claims come from highlighted</a>, where its licence allows; for the others, the claims are listed with short quotes.` : ""}</p>
+  <section class="card"><div class="mnum">1</div><h2>Papers</h2><p class="mtxt">The field's main single-cell and single-nucleus studies, read in full. For each paper the main conclusions were extracted as claims. ${PAPERS_HREF ? `<a href="${esc(PAPERS_HREF)}">Each paper can be read with the sentences its claims come from highlighted</a>, where its licence allows; for the others, the claims are listed with short quotes.` : ""}</p>
     <table><thead><tr><th>Study</th><th>Species</th><th>Claims</th><th>Ratings</th></tr></thead><tbody>${papers.map(p => { const l = byPaper(p.id), sp = [...new Set(l.flatMap(spOfC))];
-      return `<tr${D.papers_href ? ` onclick="location.href='${esc(D.papers_href.replace(/index\.html$/, ""))}${esc(p.id)}.html'"` : ""} style="cursor:pointer"><td><b>${esc(p.first_author)} ${p.year ? Math.round(p.year) : ""}</b> <span class="sub">${esc(p.journal || "")}</span><div class="sub">${esc(p.title || "")}</div></td><td>${sp.map(x => spIcon(x, 13)).join(" ")}</td><td class="num">${l.length}</td><td>${vbarMini(l, 160)}</td></tr>`; }).join("")}</tbody></table></section>
+      return `<tr${MS[p.id] ? ` data-href="${esc(paperHref(p.id))}"` : D.papers_href ? ` onclick="location.href='${esc(paperHref(p.id))}'"` : ""} style="cursor:pointer"><td><b>${esc(p.first_author)} ${p.year ? Math.round(p.year) : ""}</b> <span class="sub">${esc(p.journal || "")}</span><div class="sub">${esc(p.title || "")}</div></td><td>${sp.map(x => spIcon(x, 13)).join(" ")}</td><td class="num">${l.length}</td><td>${vbarMini(l, 160)}</td></tr>`; }).join("")}</tbody></table></section>
   <section class="card"><div class="mnum">2</div><h2>Claims</h2><p class="mtxt">Each conclusion became one structured record: the statement, a verbatim quote of at most 15 words with its location, the comparison in the authors' words and its direction, the cell types, regions and genes it names, where its full gene list is, and the test that can check it. A claim the data cannot test with a fair test is kept, marked untested, with the reason.</p>
     ${hbars(Object.entries(types).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({label: k.replace(/_/g, " "), v, color: "#5c6670"})), {width: 560, labelW: 170, positive: true, axis: "claims"})}</section>
   <section class="card"><div class="mnum">3</div><h2>Datasets and cell types</h2><p class="mtxt">${s.datasets} public datasets with counts and donor metadata. Each was harmonised to one schema; the authors' cell labels were mapped to shared cell classes and checked against marker genes; counts were summed per donor, region and class (pseudobulk). The embeddings below are recomputed from each dataset and coloured by the shared classes.</p>
@@ -725,8 +982,8 @@ function themeSegs(t) {
 }
 const RSEG = [["Supported, high or moderate certainty", c => /^Supported/.test(c.verdict) && ["High", "Moderate"].includes(c.certainty), "var(--good)"],
   ["Supported, low or very low certainty", c => /^Supported/.test(c.verdict) && !["High", "Moderate"].includes(c.certainty), "var(--good-soft)"],
-  ["Partly supported", c => c.verdict === "Partly supported", "var(--warn)"], ["Inconclusive or no effect", c => ["Inconclusive", "No effect"].includes(c.verdict), "var(--none)"],
-  ["Contradicted", c => c.verdict === "Contradicted", "var(--crit)"], ["Untested", c => !c.verdict || c.verdict === "Untested", "var(--untested)"]];
+  ["Likely supported", c => c.verdict === "Likely supported", "var(--likely)"], ["Partly supported", c => c.verdict === "Partly supported", "var(--warn)"], ["Inconclusive or no effect", c => ["Inconclusive", "No effect"].includes(c.verdict), "var(--none)"],
+  ["Likely not", c => c.verdict === "Likely not", "var(--unlikely)"], ["Contradicted", c => c.verdict === "Contradicted", "var(--crit)"], ["Untested", c => !c.verdict || c.verdict === "Untested", "var(--untested)"]];
 const rsegs = list => RSEG.map(([l, f, col]) => ({n: list.filter(f).length, color: css(col.slice(4, -1)), label: l}));
 function secLiterature() {
   const themes = [...new Set(D.claims.flatMap(c => split(c.themes)))];
@@ -780,7 +1037,7 @@ pages.cells = () => {
   <div class="grid4">${cells.map(c => { const comp = D.comp.find(r => r.cell_class === c && r.scope === "all regions" && r.contrast === MAIN && r.denominator === "all nuclei");
     const ups = D.prog.filter(r => r.cell_class === c && r.test === MAIN && r.fdr < 0.05);
     const nc = D.claims.filter(x => split(x.cell_types).includes(c === "ALL" ? "All" : c)).length;
-    return `<div class="ccard" data-href="#cell/${enc(c)}"><div class="n">${esc(cname(c))}</div>${D.comp.length ? `<div class="sub">${comp ? `share ${comp.est > 0 ? "up" : "down"} ${f2(Math.abs(comp.est))} logit${comp.fdr < 0.05 ? " (FDR &lt; 0.05)" : " (n.s.)"}` : "share not estimated"}</div>` : ""}
+    return `<div class="ccard" data-href="#cell/${enc(c)}"><div class="n">${c === "ALL" ? "" : glyph(c, 20) + " "}${esc(cname(c))}</div>${D.comp.length ? `<div class="sub">${comp ? `share ${comp.est > 0 ? "up" : "down"} ${f2(Math.abs(comp.est))} logit${comp.fdr < 0.05 ? " (FDR &lt; 0.05)" : " (n.s.)"}` : "share not estimated"}</div>` : ""}
     <div class="sub">${D.prog.length ? `${ups.length} programmes changed · ` : ""}${nc} claims</div></div>`; }).join("")}</div>`;
 };
 pages.cell = c => {
@@ -789,14 +1046,14 @@ pages.cell = c => {
     return r && {label: `${sc} · ${den}`, est: r.est, lo: r.est - 1.96 * r.se, hi: r.est + 1.96 * r.se, sig: r.fdr < 0.05, tip: tip(`${cname(c)} · ${sc}`, [`${den}: Δ logit <b>${f2(r.est)}</b>`, `FDR ${fp(r.fdr)} · ${r.k} datasets`])}; })).filter(Boolean);
   const progs = D.prog.filter(r => r.cell_class === c && r.test === MAIN).sort((a, b) => b.est - a.est);
   const CLONE = /^[A-Z]{1,2}\d{5,6}\.\d+$/;
-  const genes = D.genes.filter(g => g.cell_class === c && g.fdr < 0.05 && !CLONE.test(g.gene));
+  const genes = D.genes.filter(g => g.cell_class === c && g.fdr < 0.05 && !CLONE.test(g.gene) && (!g.con || g.con === geneState.con));
   const up = genes.filter(g => g.est > 0).sort((a, b) => b.est - a.est).slice(0, 15), dn = genes.filter(g => g.est < 0).sort((a, b) => a.est - b.est).slice(0, 15);
   const gs = D.gsea.filter(g => g.cell_class === c);
   const gen = D.gen.filter(g => g.cell_class === c && g.k >= 3 && !(F.overlap_sets || []).includes(g.set_type));
   const claimLabel = c === "ALL" ? "All" : c;
   const cl = claimsAbout(x => split(x.cell_types).includes(claimLabel));
   const geneBar = list => hbars(list.map(g => ({label: g.gene, v: g.est, href: "#gene/" + enc(g.gene), tip: tip(g.gene, [`log fold change <b>${f2(g.est)}</b>, FDR ${fp(g.fdr)}`, `${g.k} datasets, ${pct(g.frac_dir, 1)}% same direction`])})), {width: 360, labelW: 90, rowH: 19, axis: "pooled log2 fold change"});
-  return `<div class="crumb"><a href="#cells">Cell types</a> ›</div><h1>${esc(cname(c))}</h1>
+  return `<div class="crumb"><a href="#cells">Cell types</a> ›</div><h1>${c === "ALL" ? "" : glyph(c, 30) + " "}${esc(cname(c))}</h1>
   ${D.comp.length || D.prog.length ? `<section class="card"><div class="two"><div><h2>Share of nuclei</h2><p class="sub">${esc(F.case_label || "cases vs controls")}, by region group and denominator.</p>${compRowsC.length ? forest(compRowsC, {width: 560, labelW: 230, axis: "Δ logit share (case − control)"}) : `<div class="empty">Not estimated for this cell type.</div>`}</div>
   <div><h2>Programmes</h2><p class="sub">${esc(F.case_label || "cases vs controls")} (Hedges' g). Faded: FDR ≥ 0.05.</p>${progs.length ? hbars(progs.map(r => ({label: pname(r.programme), v: r.est, sig: r.fdr < 0.05, tip: progTip(r), href: "#programme/" + enc(r.programme) + "/" + enc(c)})), {width: 520, labelW: 270, rowH: 20, axis: "Hedges' g"}) : `<div class="empty">No programme scores.</div>`}</div></div></section>` : ""}
   ${D.genes.length ? `<section class="card"><h2>Genes most consistently changed</h2><p class="sub">Gene-level meta-analysis across datasets (all regions), FDR &lt; 0.05; ${genes.length} named genes (unnamed lncRNA clones hidden). Click a gene.</p>
@@ -1006,7 +1263,7 @@ pages.claims = params => {
     <select id="cfo"><option value="">Published claims and findings</option><option value="published" ${cf.origin === "published" ? "selected" : ""}>Published claims only</option><option value="finding" ${cf.origin === "finding" ? "selected" : ""}>This study's findings only</option></select>
     <select id="cfd">${opt(DSORDER, cf.ds, "All source datasets")}</select>${SPLIT ? `<select id="cfs"><option value="">All species</option>${SPECIES.map(s => `<option value="${esc(s)}" ${s === cf.species ? "selected" : ""}>${esc(spName(s))} claims</option>`).join("")}</select>` : ""}${GP_OPTS.length ? `<select id="cfg"><option value="">Any group pattern</option>${GP_OPTS.map(([v, n]) => { const [k, pat] = v.split("|"); return `<option value="${esc(v)}" ${v === cf.gp ? "selected" : ""}>${esc(k)}: ${esc(pat === "differ" ? "groups differ (p < 0.05)" : pat)} (${n})</option>`; }).join("")}</select>` : ""}
     <label class="sub">Datasets by <select id="cfx"><option value="">as listed</option>${[...Object.keys(DS_ORDER), "donors"].map(k => `<option value="${esc(k)}" ${k === cf.order ? "selected" : ""}>${esc(k === "donors" ? "donors (most first)" : k)}</option>`).join("")}</select></label></div>
-    ${outLegend()}<div class="note">Outlined square: the claim's own source data.</div><div id="cmat"></div></section>`;
+    ${outLegend()}<div class="note">Outlined square: the claim's own source data.${REGION_SCOPE ? " Each claim is rated in the region(s) it names. Hatched square: a test outside the claim's scope, in a dataset without the claimed region" + (Object.keys(SPT_C).length ? " or in the other species (on the counterpart comparison; genes by one-to-one orthologue, cell states by their curated counterpart)" : "") + ". Those tests are rated apart, per other region" + (Object.keys(SPT_C).length ? " and per model" : "") + " (the tags under each rating), and never change the claim's own rating." : Object.keys(SPT_C).length ? " Hatched square: a test in the other species, on the counterpart comparison (genes by one-to-one orthologue, cell states by their curated counterpart); these tests have their own rating per model, shown under the claim's rating, and never change it." : ""}</div><div id="cmat"></div></section>`;
 };
 function drawMatrix() {
   const el = $("#cmat"); if (!el) return;
@@ -1018,8 +1275,9 @@ function drawMatrix() {
   const band = bands.length ? `<div></div><div></div>${bands.map(([l, n]) => `<div class="gb" style="grid-column:span ${n}" title="${esc(cf.order)}: ${esc(l)} (${n} dataset${n === 1 ? "" : "s"})">${esc(l)}</div>`).join("")}<div></div>` : "";
   const head = `<div class="mhead" style="--nd:${COLS.length}">${band}<div class="sub" style="padding:4px 8px">${list.length} claims</div><div class="sub" style="padding:4px 8px">rating</div>${COLS.map(d => `<div class="v" data-href="#dataset/${enc(d)}">${esc(d)}</div>`).join("")}<div class="sub" style="padding:4px 8px">statement</div></div>`;
   el.innerHTML = `<div class="matrix">${head}${list.map(c => { const ev = Object.fromEntries((EV_C[c.id] || []).map(e => [e.d, e]));
-    return `<div class="mrow" style="--nd:${COLS.length}" data-href="#claim/${enc(c.id)}"><div class="s sub">${esc(c.id)}</div><div class="s" style="font-size:11.5px">${ratingBadge(c)}</div>${COLS.map(d => { const e = ev[d];
-      return `<div class="mcell" style="background:${e ? (OUT[e.o] || OUT.not_testable)[1] : "transparent"};${e && e.role === "source" ? "outline:2px solid var(--ink);outline-offset:-1px" : ""}"${e ? attr(tip(d, [(OUT[e.o] || [e.o])[0] + (e.role === "source" ? " · source data" : ""), e.z != null ? `z ${f2(e.z)}` : null, e.nc != null ? `${e.nc} vs ${e.nr} units` : null])) : ""}></div>`; }).join("")}<div class="s">${originBadge(c)}${esc(c.statement)}</div></div>`; }).join("")}</div>`;
+    for (const e of (SPT_C[c.id] || [])) if (!ev[e.d] || (!SPT_INF(ev[e.d]) && ev[e.d].role === "other_species" && SPT_INF(e))) ev[e.d] = e;
+    return `<div class="mrow" style="--nd:${COLS.length}" data-href="#claim/${enc(c.id)}"><div class="s sub">${esc(c.id)}</div><div class="s" style="font-size:11.5px">${ratingBadge(c)}${hasScope(c) ? `<div>${spMini(c)}</div>` : ""}</div>${COLS.map(d => { const e = ev[d], xsp = e && e.role === "other_species", xr = e && REGION_SCOPE && e.role !== "source" && e.rm === "other", xs = xsp || xr;
+      return `<div class="mcell${xs ? " xs" : ""}" style="background-color:${e ? (OUT[e.o] || OUT.not_testable)[1] : "transparent"};${e && e.role === "source" ? "outline:2px solid var(--ink);outline-offset:-1px" : ""}"${e ? attr(tip(d, [(OUT[e.o] || [e.o])[0] + (e.role === "source" ? " · source data" : xsp ? ` · other species, on ${e.con || "the counterpart comparison"}; rated apart` : xr ? ` · other region (${e.reg || "no claimed region here"}); rated apart` : ""), e.z != null ? `z ${f2(e.z)}` : null, e.nc != null ? `${e.nc} vs ${e.nr} units` : null])) : ""}></div>`; }).join("")}<div class="s">${originBadge(c)}${esc(c.statement)}</div></div>`; }).join("")}</div>`;
 }
 function bindClaims() {
   const b = (id, k) => { const e = $("#" + id); if (e) e.addEventListener("input", () => { cf[k] = e.value; drawMatrix(); }); };
@@ -1040,18 +1298,18 @@ pages.claim = id => {
   const withIds = (labels, ids) => split(labels).map((l, i) => `${esc(l)}<span class="oid">${esc(split(ids)[i] || "")}</span>`).join(", ");
   return `<div class="crumb"><a href="#claims">Claims</a> › ${esc(c.id)} · <a href="#graph/claim:${enc(c.id)}">in the graph</a> · ${isF(c) ? `<span class="pill">This study</span> finding · ${esc(c.analysis_date || "")}` : `${esc(p.first_author || c.paper)} ${p.year ? Math.round(p.year) : ""} · ${esc(c.centrality)}`}</div>
   <h1 style="font-size:24px">${esc(c.statement)}</h1>
-  ${c.quote ? `<blockquote>“${esc(c.quote)}” — ${esc(c.location)}${D.papers_href && !isF(c) ? ` · <a href="${esc(D.papers_href.replace(/index\.html$/, ""))}${enc(c.paper)}.html#${enc(c.id)}">read it in the paper →</a>` : ""}</blockquote>` : ""}
+  ${c.quote ? `<blockquote>“${esc(c.quote)}” — ${esc(c.location)}${paperHref(c.paper, c.id) && !isF(c) ? ` · <a href="${paperHref(c.paper, c.id)}">read it in the paper →</a>` : ""}</blockquote>` : ""}
   ${isF(c) ? `<div class="sub">Produced by <code>${esc(c.analysis_script)}</code> from <code>${esc(c.analysis_results)}</code>; the evidence is read from that table at every build.${c.notes ? `<br>Note: ${esc(c.notes)}` : ""}</div>` :
     `<div class="sub">${esc(p.title || "")} ${p.doi ? `<a href="https://doi.org/${esc(p.doi)}" target="_blank" rel="noopener">doi:${esc(p.doi)}</a>` : ""}</div>`}
-  ${ratingPanel(c)}
+  ${ratingPanel(c)}${scopePanel(c)}
   ${bgBox(BG_OF_CLAIM(id), {claim: id})}
   <section class="card"><div class="two"><div><h2>Evidence across datasets</h2><p class="sub">Test statistic in each dataset where the claim could be tested: z, positive = change in the direction the paper claims. Colour = outcome.</p>
-    ${tested.length ? forest(dot, {width: 560, labelW: 200, axis: "test z (positive = in the claimed direction)", max: zmax}) : `<div class="empty">Not testable in the harmonised data.</div>`}${outLegend()}<div>${strip(id)}</div></div>
+    ${tested.length ? forest(dot, {width: 560, labelW: 200, axis: "test z (positive = in the claimed direction)", max: zmax}) : `<div class="empty">Not tested${D.untested?.[id] ? `: ${esc(D.untested[id][1])}` : " in the harmonised data."}</div>`}${outLegend()}<div>${strip(id)}</div></div>
   <div><h2>Context</h2><dl class="kv">
     <dt>Organism</dt><dd>${withIds(c.organisms, c.organism_ids)}${c.organism_note ? ` — ${esc(c.organism_note)}` : ""}</dd>
     <dt>Sample</dt><dd>${esc(c.sample_type)}</dd>
     <dt>Region</dt><dd>${withIds(c.regions, c.region_ids)}${c.region_asserted.includes("multiple") ? ` <span class="sub">(paper: multiple regions)</span>` : ""}</dd>
-    <dt>Cell type</dt><dd>${split(c.cell_types).map(t => `<a href="#cell/${enc(t === "All" ? "ALL" : t)}">${esc(t)}</a>`).join(", ")}<span class="oid">${esc(c.cell_type_ids)}</span>${c.cell_state ? `<br>state: <b>${esc(c.cell_state)}</b>` : ""}</dd>
+    <dt>Cell type</dt><dd>${split(c.cell_types).map(t => `<a href="#cell/${enc(t === "All" ? "ALL" : t)}">${t === "All" ? "" : glyph(t, 14) + " "}${esc(t)}</a>`).join(", ")}<span class="oid">${esc(c.cell_type_ids)}</span>${c.cell_state ? `<br>state: <b>${esc(c.cell_state)}</b>` : ""}</dd>
     <dt>Assay</dt><dd>${esc(c.assay)}<span class="oid">${esc(c.assay_id)}</span></dd>
     <dt>Assertion</dt><dd><b>${esc(c.subject)}</b> <span class="chip">${esc(c.predicate)}</span> ${c.case_group ? `${esc(c.case_group)} vs ${esc(c.reference_group)}` : esc(c.comparison_raw)}</dd>
     <dt>Unit / method</dt><dd>${esc(c.unit_of_analysis)} · ${esc(c.method)}</dd>
@@ -1079,7 +1337,7 @@ function grpSummary(g) {
 }
 function testsSection(id, ev) {
   const all = [...ev, ...(SPT_C[id] || [])], opts = GRP_OPTS(), by = opts[testState.by] ? testState.by : "";
-  const row = e => `<tr data-href="#dataset/${enc(e.d)}"><td>${esc(e.d)}${e.v && e.v !== "both" ? ` <span class="sub">(${esc(e.v)})</span>` : ""}</td><td>${e.role === "other_species" ? `other species <span class="pill" title="tested on ${esc(e.con || "")} for the claim's ${esc(e.cc || "")}; context only, not in the rating">context</span>` : esc(e.role)}</td><td>${esc(e.rm || "")}</td><td>${badge(e.o)}</td><td class="num">${f2(e.z)}</td><td class="num">${fp(e.p)}</td><td class="num">${e.nc ?? ""}${e.nr != null ? "/" + e.nr : ""}</td><td class="sub">${esc([e.reg, e.cls].filter(Boolean).join(" · ") || e.note || "")}</td></tr>`;
+  const row = e => `<tr data-href="#dataset/${enc(e.d)}"><td>${esc(e.d)}${e.v && e.v !== "both" ? ` <span class="sub">(${esc(e.v)})</span>` : ""}</td><td>${e.role === "other_species" ? `other species <span class="pill" title="tested on ${esc(e.con || "")} for the claim's ${esc(e.cc || "")}; context only, not in the rating">context</span>` : esc(e.role)}</td><td>${esc(e.rm || "")}</td><td>${badge(e.o)}</td><td class="num">${f2(e.z)}</td><td class="num">${fp(e.p)}</td><td class="num">${e.nc ?? ""}${e.nr != null ? "/" + e.nr : ""}</td><td class="sub">${esc([e.reg, e.cls].filter(Boolean).join(" · ") || noteText(e.note))}</td></tr>`;
   let body;
   if (!by) body = all.map(row).join("");
   else {
@@ -1101,13 +1359,39 @@ const DOMAINS = [["rob", "Risk of bias", "sorted nuclei, cell-level statistics, 
   ["indirectness", "Indirectness", "tested where and how the claim says?"], ["imprecision", "Imprecision", "enough donors, narrow interval?"],
   ["dependence", "Dependence", "evidence independent of the claimants?"], ["robustness", "Robustness", "do other calibrated methods reproduce it?"],
   ["upgrade", "Upgrades", "large effect, gradient, triangulation"]];
+// support score ([rating] scheme = "score", rules 3.0.0): the probability the claim holds, and its leave-one-out range
+function scoreBlock(c) {
+  if (c.score == null || c.score === "") return "";
+  const S = +c.score, lo = +c.score_loo_min, hi = +c.score_loo_max, W = 300, x = v => 6 + (W - 12) * v / 100;
+  const band = (a, b, col) => `<rect x="${x(a)}" y="10" width="${x(b) - x(a)}" height="8" fill="${col}"/>`;
+  const svg = `<svg width="${W}" height="40" role="img" aria-label="support score ${Math.round(S)}">${band(0, 5, "var(--crit)")}${band(5, 20, "var(--unlikely)")}${band(20, 80, "var(--untested)")}${band(80, 95, "var(--likely)")}${band(95, 100, "var(--good)")}
+    ${isFinite(lo) && isFinite(hi) && hi > lo ? `<rect x="${x(lo)}" y="6" width="${Math.max(1, x(hi) - x(lo))}" height="16" fill="none" stroke="var(--ink)" stroke-dasharray="2 2"/>` : ""}
+    <path d="M${x(S)} 4 l5 -4 h-10z" transform="translate(0 2)" fill="var(--ink)"/><line x1="${x(S)}" x2="${x(S)}" y1="6" y2="22" stroke="var(--ink)" stroke-width="2"/>
+    ${[0, 5, 20, 80, 95, 100].map(v => `<text x="${x(v)}" y="34" font-size="9.5" text-anchor="middle" fill="var(--muted)">${v}</text>`).join("")}</svg>`;
+  const what = c.family === "pattern" ? "that most datasets point the way the claim says" : c.null_claim == 1 || c.null_claim === "True" ? "that there is no meaningful difference, as the claim says" : "that the effect goes the way the claim says";
+  return `<div class="scorebox"><div class="scorenum">${Math.round(S)}<small>/100</small></div><div>${svg}
+  <div class="sub">Support score: the probability, pooling every dataset's test, ${what}. ${isFinite(lo) && hi > lo ? `Leaving out any one dataset it stays between ${Math.round(lo)} and ${Math.round(hi)}${c.score_pivot ? ` (most sensitive to ${esc(c.score_pivot)})` : ""}. ` : "One dataset only. "}${c.n_for} dataset${c.n_for == 1 ? "" : "s"} reproduce it, ${c.n_against} go${c.n_against == 1 ? "es" : ""} against it.
+  Supported: ≥ 95 with at least two datasets and ≥ 80 whichever dataset is left out (detection claims: two datasets detect it); likely: ≥ 80; contradicted and likely not: the mirror. One dataset alone never decides a verdict.</div></div></div>`;
+}
+function scopePanel(c) {
+  const rg = RGR_C[c.id] || [], sp = SPR_C[c.id] || []; if (!rg.length && !sp.length) return "";
+  const one = r => `<h3>${esc(r.target)}: <span style="color:${VCOL(r.verdict)}">${esc(r.verdict)}</span>, ${esc((r.certainty || "").toLowerCase())} certainty <span class="sub" style="text-transform:none;letter-spacing:0">· ${r.k} dataset${r.k == 1 ? "" : "s"}</span></h3>${r.score != null && r.score !== "" ? scoreBlock({score: r.score, score_loo_min: r.lmin, score_loo_max: r.lmax, n_for: r.n_for, n_against: r.n_against, family: r.family, null_claim: c.null_claim}) : ""}`;
+  const ext = l => l.filter(r => ["Supported", "Likely supported", "Supported (no effect)"].includes(r.verdict)).map(r => r.target);
+  const reg = split(c.regions).join(", ");
+  const sum = rg.length ? `<p>${ext(rg).length ? `Holds beyond ${esc(reg || "the claimed region")} in <b>${esc(ext(rg).join(", "))}</b>${ext(rg).length < rg.length ? `; not shown in ${esc(rg.filter(r => !ext(rg).includes(r.target)).map(r => r.target).join(", "))}` : ""}.` : `Not shown to extend beyond ${esc(reg || "the claimed region")} in the ${rg.length} other region${rg.length === 1 ? "" : "s"} tested.`}</p>` : "";
+  const rtests = [...(RGT_C[c.id] || []).map(e => ({...e, tr: e.tr})), ...(EV_C[c.id] || []).filter(e => e.role !== "source" && e.rm === "other" && e.reg && !String(e.reg).includes(";")).map(e => ({...e, tr: e.reg}))].filter(e => e.o !== "not_testable" && e.z != null);
+  const rtab = rtests.length ? `<details><summary class="sub">The ${rtests.length} tests in other regions</summary><table><thead><tr><th>Region</th><th>Dataset</th><th>Outcome</th><th>z</th><th>Units</th><th>Cells</th></tr></thead><tbody>${rtests.sort((a, b) => String(a.tr).localeCompare(String(b.tr))).map(e => `<tr data-href="#dataset/${enc(e.d)}"><td>${esc(e.tr)}</td><td>${esc(e.d)}</td><td>${badge(e.o)}</td><td class="num">${f2(e.z)}</td><td class="num">${e.nc ?? ""}${e.nr != null ? "/" + e.nr : ""}</td><td class="sub">${esc(e.cls || "")}</td></tr>`).join("")}</tbody></table></details>` : "";
+  return `<section class="card"><div class="sechead"><div><h2>Beyond the claim's scope</h2><p class="sub">The rating above uses only the claim's own scope${reg && REGION_SCOPE ? ` (${esc(reg)}${sp.length ? ", its own species" : ""})` : ""}. Here the claim is rated again where it was not made, each target apart, with the same rules, to see whether it is a more general finding. These ratings never change the one above.</p></div></div>
+  ${rg.length ? `<h2 style="font-size:16px">In other regions</h2><p class="sub">The same comparison in each other region, one region at a time.</p>${sum}${rg.map(one).join("")}${rtab}` : ""}
+  ${sp.length ? `<h2 style="font-size:16px">In the other species</h2><p class="sub">The claim re-tested in the other species' datasets on the counterpart comparison (genes by one-to-one orthologue, cell states by their curated counterpart), one rating per model.</p>${sp.map(one).join("")}` : ""}</section>`;
+}
 function ratingPanel(c) {
   if (!c.verdict) return "";
   const reasons = split((c.reasons || "").replace(/; /g, ";"));
   const why = key => reasons.filter(r => r.toLowerCase().startsWith(key === "rob" ? "risk of bias" : key === "upgrade" ? "upgrade" : key)).map(r => r.replace(/^[^:]+: /, "")).join("; ");
   const eff = c.family === "effect" && c.est != null ? `pooled effect ${f2(c.est)} (95% CI ${f2(c.lo)} to ${f2(c.hi)}), approx. standardised mean difference, positive = as claimed; I² ${pct(c.i2 || 0, 1)}%` :
     c.family === "pattern" ? `detected in ${pct(c.detect || 0, 1)}% of datasets; combined z ${f2(c.z_comb)}` : "no informative test";
-  return `<section class="card"><div class="sechead"><div><h2>Rating</h2><p>${ratingBadge(c)} <b>${esc(c.verdict)}</b>, ${esc((c.certainty || "").toLowerCase())} certainty · ${esc(eff)}</p></div></div>
+  return `<section class="card"><div class="sechead"><div><h2>Rating</h2><p>${ratingBadge(c)} <b>${esc(c.verdict)}</b>, ${esc((c.certainty || "").toLowerCase())} certainty · ${esc(eff)}</p></div></div>${scoreBlock(c)}
   <table><thead><tr><th>Domain</th><th>Effect on certainty</th><th>Reason</th></tr></thead><tbody>
   <tr><td>Starting level</td><td><b>${esc(c.start || "Very low")}</b></td><td class="sub">${c.k_cohorts || 0} independent cohorts with an informative donor-level test (≥ 3 high, 2 moderate, 1 low, none very low)</td></tr>
   ${DOMAINS.filter(([k]) => k !== "robustness" || c.robustness !== undefined).map(([k, n, q]) => { const v = +c[k] || 0; return `<tr><td>${n}<div class="sub">${q}</div></td><td>${v === 0 ? "none" : v > 0 ? `<b style="color:var(--good)">+${v}</b>` : `<b style="color:var(--crit)">${v}</b>`}</td><td class="sub">${esc(why(k) || (v === 0 ? (k === "upgrade" ? "none applied" : "no serious concern") : ""))}</td></tr>`; }).join("")}
@@ -1138,18 +1422,92 @@ pages.dataset = id => {
   <div><h2>Donors by diagnosis</h2>${hbars(Object.entries(by).map(([k, v]) => ({label: k, v, color: css("--accent")})), {width: 420, labelW: 90, positive: true, axis: "donors"})}
   <h2 style="margin-top:14px">Other studies' claims tested here</h2>${outLegend(["reproduced", "direction_only", "not_reproduced", "contradicted"])}${stacked([{label: `${inf.length} informative tests`, segs: ["reproduced", "direction_only", "not_reproduced", "contradicted"].map(k => ({n: n[k] || 0, color: OUT[k][1], label: OUT[k][0]}))}], {width: 480, labelW: 130})}</div></div></section>
   ${umapSection(id)}
+  ${annotationSection(id)}
+  ${speciesSection(id)}
   <section class="card"><h2>Claims drawn from this dataset (${own.length})</h2>${claimTable(own)}</section>
   <section class="card"><div class="sechead"><h2>Tests of other claims in this dataset</h2><select onchange="dsState.o=this.value;rerender()"><option value="">All outcomes</option>${OUTK.map(o => `<option value="${o}" ${o === dsState.o ? "selected" : ""}>${OUT[o][0]}</option>`).join("")}</select></div>
   <table><thead><tr><th>Claim</th><th>Outcome</th><th>Region</th><th>z</th><th>Statement</th></tr></thead><tbody>${ev.filter(e => !dsState.o || e.o === dsState.o).sort((a, b) => OUTK.indexOf(a.o) - OUTK.indexOf(b.o)).map(e => `<tr data-href="#claim/${enc(e.c)}"><td class="sub">${esc(e.c)}</td><td>${badge(e.o)}</td><td>${esc(e.rm || "")}</td><td class="num">${f2(e.z)}</td><td>${esc(C[e.c]?.statement || "")}</td></tr>`).join("")}</tbody></table></section>`;
 };
 // --- genes
 pages.genes = () => {
+  if (!GCONS.length) return genesPagePlain();
+  const CLONE = /^[A-Z]{1,2}\d{5,6}\.\d+$/;
+  const G = D.genes.filter(g => g.con === geneState.con && !CLONE.test(g.gene));
+  const by = {}; for (const g of G) (by[g.gene] ??= {})[g.cell_class] = g;
+  const classes = CELLS.filter(c => G.some(g => g.cell_class === c && g.fdr < 0.05));
+  const best = gn => Object.values(by[gn]).reduce((a, b) => (b.fdr < a.fdr ? b : a));
+  const nSig = gn => Object.values(by[gn]).filter(x => x.fdr < 0.05 && Math.sign(x.est) === Math.sign(best(gn).est)).length;
+  const score = gn => nSig(gn) * 2 + (by[gn].ALL?.fdr < 0.05 ? 3 : 0) + Math.min(10, -Math.log10(Math.max(1e-300, best(gn).fdr))) / 10;
+  const ranked = Object.keys(by).filter(gn => best(gn).fdr < 0.05).sort((a, b) => score(b) - score(a));
+  const up = ranked.filter(gn => best(gn).est > 0).slice(0, 24), dn = ranked.filter(gn => best(gn).est < 0).slice(0, 24);
+  const lab = (GCONS.find(c => c.code === geneState.con) || {}).label || geneState.con;
+  const sel = GCONS.length > 1 ? `<div class="controls">Comparison <select onchange="geneState.con=this.value;rerender()">${GCONS.map(c => `<option value="${esc(c.code)}" ${c.code === geneState.con ? "selected" : ""}>${esc(c.label)}</option>`).join("")}</select></div>` : "";
+  return `<div class="kicker">Genes</div><h1>Which genes change, in which cells</h1>
+  <p class="lead">Every dataset's donor-level differential expression, pooled per gene and cell type. Shown here: the genes that change most consistently across datasets and cell types, then the genes the published claims name and how those claims fared. Click a gene for its page.</p>
+  <div class="sechead" style="margin-top:14px"><div></div>${sel}</div>
+  <section class="fig"><div class="fighead"><span class="fignum">Figure 1</span><h2>The most consistent changes, ${esc(lab)}</h2><p>Rows: genes ranked by the number of cell types in which they change in the same direction (FDR &lt; 0.05) across datasets. Colour: pooled log2 fold change, red up, blue down; a dot marks FDR &lt; 0.05. Hover a cell for the numbers.</p></div>
+    <div class="two"><div><h3>Up</h3>${geneHeat(up, classes, by)}</div><div><h3>Down</h3>${geneHeat(dn, classes, by)}</div></div>
+    <div class="legend"><span><i style="background:${divColor(-2, 2)}"></i>log2FC −2</span><span><i style="background:${divColor(0, 2)}"></i>0</span><span><i style="background:${divColor(2, 2)}"></i>+2</span><span>· FDR &lt; 0.05</span><span>blank: not tested in ≥ 2 datasets or not among the kept genes</span></div></section>
+  ${namedGenes()}`;
+};
+function geneHeat(genes, classes, by) {
+  if (!genes.length) return `<div class="empty">None.</div>`;
+  const cw = 17, rh = 17, lw = 92, th = 120, W = lw + classes.length * cw + 4, H = th + genes.length * rh + 4;
+  let s = `<svg class="gheat" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Genes by cell type">`;
+  classes.forEach((c, j) => { const x = lw + j * cw + cw / 2;
+    s += `<g transform="translate(${x - 7} ${th - 16})">${glyph(c, 14)}</g><text x="${x}" y="${th - 20}" transform="rotate(-60 ${x} ${th - 20})" font-size="10.5" fill="var(--ink2)">${esc(cname(c))}</text>`; });
+  genes.forEach((gn, i) => { const y = th + i * rh;
+    s += `<a href="#gene/${enc(gn)}"><text x="${lw - 6}" y="${y + rh / 2 + 4}" text-anchor="end" font-size="11.5" font-style="italic" fill="var(--ink)">${esc(gn)}</text></a>`;
+    classes.forEach((c, j) => { const r = by[gn][c], x = lw + j * cw;
+      if (!r) { s += `<rect x="${x + .5}" y="${y + .5}" width="${cw - 1}" height="${rh - 1}" fill="#fafaf8"/>`; return; }
+      s += `<rect x="${x + .5}" y="${y + .5}" width="${cw - 1}" height="${rh - 1}" fill="${divColor(r.est, 2)}" data-tip="<b>${esc(gn)}</b> in ${esc(cname(c))}<br>log2FC ${f2(r.est)} · FDR ${fp(r.fdr)}<br>${r.k} datasets, ${pct(r.frac_dir, 1)}% same direction"/>${r.fdr < 0.05 ? `<circle cx="${x + cw / 2}" cy="${y + rh / 2}" r="1.9" fill="#16181d" opacity=".75" pointer-events="none"/>` : ""}`; }); });
+  return `<div class="dpwrap">${s}</svg></div>`;
+}
+const GFAM = [["Matrix and fibrosis", /^(COL\d|FN1|ELN|LUM|DCN|POSTN|CTHRC1|SPARC|TNC|FBN|LOX|MMP|TIMP|ITG|ACTA2|TAGLN|PDGFR|THY1|SERPINE|CTGF|CCN)/i],
+  ["Epithelium", /^(KRT|CLDN|SFTP|SCGB|AGER|HOPX|LAMP3|ABCA3|MUC|FOXJ1|TP63|SOX\d|NKX2|EPCAM|CDH1|NDRG1|SPRR|SFN|LGALS|RTKN2|EMP2|CDKN)/i],
+  ["Chemokines and cytokines", /^(CXCL|CCL|IL\d|IL1|TNF|TGFB|IFN|CSF|SPP1|CHI3L|OSM|LIF|PDGFA|PDGFB|AREG|EREG)/i],
+  ["Immune cells", /^(CD\d|HLA|H2-|MARCO|FABP4|C1Q|LYZ|FCN1|S100A|MS4A|PTPRC|TREM|SIGLEC|ITGAX|MRC1|GPNMB|FOXP3|GZM|PRF1|JCHAIN|MZB1|IGH|LY6)/i],
+  ["Signalling and transcription", /^(WNT|NOTCH|HES|HEY|FGF|BMP|SHH|AXIN|LGR|YAP|TEAD|SMAD|HIF|NFK|STAT|JUN|FOS|EGR|ATF|KLF|GATA|NR4A|EDN|PLAU|VEGF|ANGPT|KDR)/i],
+  ["Other genes", /./]];
+function namedGenes() {
+  const gc = Object.entries(D.gene_claims || {}).filter(([, v]) => v[0].length);
+  if (!gc.length) return "";
+  const fam = {}; for (const [g, v] of gc) { const f = GFAM.find(([, re]) => re.test(g))[0]; (fam[f] ??= []).push([g, v[0]]); }
+  return `<section class="fig"><div class="fighead"><span class="fignum">Figure 2</span><h2>The genes the claims name</h2><p>${gc.length} genes named by the published claims, grouped by function. Size: the number of claims naming the gene; the bar under each, how those claims fared.</p></div>
+    ${GFAM.map(([f]) => fam[f]).map((l, i) => l ? `<h3>${esc(GFAM[i][0])} <span class="sub" style="text-transform:none;letter-spacing:0">${l.length}</span></h3><div class="gchips">${l.sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).map(([g, ids]) => { const vs = ids.map(id => C[id]?.verdict || "Untested");
+      return `<a class="gchip" href="#gene/${enc(g)}" style="font-size:${Math.min(17, 11.5 + 1.2 * Math.sqrt(ids.length - 1))}px" title="${ids.length} claim${ids.length > 1 ? "s" : ""}">${esc(g)}${mvbar(vs, false)}</a>`; }).join("")}</div>` : "").join("")}
+    <div class="mleg" style="margin-top:10px">${MVORDER.map(v => `<span style="--c:${MVC(v)}">${esc(v)}</span>`).join("")}</div></section>`;
+}
+pages.gene = g => {
+  if (!GCONS.length) return genePagePlain(g);
+  const G = String(g).toUpperCase(), rows = D.genes.filter(x => x.gene.toUpperCase() === G);
+  const [named, insig] = D.gene_claims[g] || Object.entries(D.gene_claims).find(([k]) => k.toUpperCase() === G)?.[1] || [[], []];
+  const classes = CELLS.filter(c => rows.some(r => r.cell_class === c));
+  const cw = 26, rh = 26, lw = 190, th = 120, W = lw + classes.length * cw + 4, H = th + GCONS.length * rh + 4;
+  let s = `<svg class="gheat" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(g)} by cell type">`;
+  classes.forEach((c, j) => { const x = lw + j * cw + cw / 2;
+    s += `<g transform="translate(${x - 8} ${th - 18})">${glyph(c, 16)}</g><text x="${x}" y="${th - 22}" transform="rotate(-60 ${x} ${th - 22})" font-size="11" fill="var(--ink2)">${esc(cname(c))}</text>`; });
+  GCONS.forEach((k, i) => { const y = th + i * rh;
+    s += `<text x="${lw - 8}" y="${y + rh / 2 + 4}" text-anchor="end" font-size="12" fill="var(--ink)">${esc(k.label)}</text>`;
+    classes.forEach((c, j) => { const r = rows.find(x => x.con === k.code && x.cell_class === c), x = lw + j * cw;
+      s += r ? `<rect x="${x + 1}" y="${y + 1}" width="${cw - 2}" height="${rh - 2}" fill="${divColor(r.est, 2)}" data-tip="<b>${esc(r.gene)}</b> in ${esc(cname(c))}, ${esc(k.label)}<br>log2FC ${f2(r.est)} · FDR ${fp(r.fdr)}<br>${r.k} datasets, ${pct(r.frac_dir, 1)}% same direction"/>${r.fdr < 0.05 ? `<circle cx="${x + cw / 2}" cy="${y + rh / 2}" r="2.6" fill="#16181d" opacity=".75" pointer-events="none"/>` : ""}`
+        : `<rect x="${x + 1}" y="${y + 1}" width="${cw - 2}" height="${rh - 2}" fill="#fafaf8"/>`; }); });
+  s += `</svg>`;
+  const top = rows.filter(r => r.fdr < 0.05).sort((a, b) => a.fdr - b.fdr).slice(0, 6);
+  return `<div class="crumb"><a href="#genes">Genes</a> ›</div><h1><i>${esc(g)}</i></h1>
+  ${top.length ? `<p class="lead">${top.map(r => `${r.est > 0 ? "Up" : "Down"} in ${esc(cname(r.cell_class).toLowerCase())} (${esc((GCONS.find(k => k.code === r.con) || {}).label || r.con)}, log2FC ${f2(r.est)}, ${r.k} datasets)`).join("; ")}.</p>` : ""}
+  <section class="card"><h2>Across cell types, in each comparison</h2><p class="sub">Each dataset's donor-level edgeR result, pooled across datasets per cell type. Colour: pooled log2 fold change (red up, blue down); dot: FDR &lt; 0.05; blank: not tested in ≥ 2 datasets or not kept. Mouse and human symbols are matched ignoring case.</p>
+  ${classes.length ? `<div class="dpwrap">${s}</div>` : `<div class="empty">Not among the pooled genes.</div>`}</section>
+  <section class="card"><h2>Claims naming ${esc(g)} (${named.length})</h2>${claimTable(named.map(id => C[id]).filter(Boolean))}</section>
+  ${insig.length ? `<section class="card"><h2>Claims whose gene signatures include ${esc(g)} (${insig.length})</h2>${claimTable(insig.map(id => C[id]).filter(Boolean), {limit: 80})}</section>` : ""}`;
+};
+function genesPagePlain() {
   const all = D.genes.filter(g => g.cell_class === "ALL" && !/^[A-Z]{1,2}\d{5,6}\.\d+$/.test(g.gene)).sort((a, b) => a.fdr - b.fdr);
   const up = all.filter(g => g.est > 0).slice(0, 40), dn = all.filter(g => g.est < 0).slice(0, 40);
   return `<h1>Genes</h1><p class="lead">${D.genes.length ? "Genes changed consistently across datasets (gene-level meta-analysis), and the claims that name them. Search above, or start from the most consistent changes in all cells." : "Genes named by the published claims or in the signatures they are tested on. Search above for a gene."}</p>
   ${D.genes.length ? `<section class="card"><div class="two"><div><h3>Most consistently up</h3>${up.map(g => `<a class="chip" href="#gene/${enc(g.gene)}" style="border-color:${divColor(g.est, 1)}">${esc(g.gene)}</a>`).join("")}</div><div><h3>Most consistently down</h3>${dn.map(g => `<a class="chip" href="#gene/${enc(g.gene)}" style="border-color:${divColor(g.est, 1)}">${esc(g.gene)}</a>`).join("")}</div></div></section>` : `<section class="card"><h3>Genes named by the most claims</h3>${Object.entries(D.gene_claims).sort((a, b) => (b[1][0].length + b[1][1].length) - (a[1][0].length + a[1][1].length)).slice(0, 80).map(([g, [n, sg]]) => `<a class="chip" href="#gene/${enc(g)}">${esc(g)} · ${n.length + sg.length}</a>`).join("")}</section>`}`;
 };
-pages.gene = g => {
+function genePagePlain(g) {
   const rows = CELLS.map(c => D.genes.find(x => x.gene === g && x.cell_class === c)).filter(Boolean);
   const [named, insig] = D.gene_claims[g] || [[], []];
   return `<div class="crumb"><a href="#genes">Genes</a> ›</div><h1>${esc(g)}</h1>
@@ -1213,7 +1571,7 @@ function mixedHits(q) { // keyword ranking plus a few records of the kinds the q
 const dbPromise = (window.claude && claude.use) ? claude.use("db").catch(() => null) : Promise.resolve(null);
 const userPromise = (window.claude && claude.use) ? claude.use("user").catch(() => null) : Promise.resolve(null);
 const QLOG = {list: null, error: "", started: false, off: false};
-const QSTATUS = {answered: ["Answered from the atlas", "var(--good)"], needs_analysis: ["Analysis requested", "var(--warn)"], in_analysis: ["Being analysed", "var(--warn)"],
+const QSTATUS = {answered: ["Answered from the " + NOUN, "var(--good)"], needs_analysis: ["Analysis requested", "var(--warn)"], in_analysis: ["Being analysed", "var(--warn)"],
   analysed: ["Analysed: new finding", "var(--accent)"], no_data: ["Not testable with these data", "var(--none)"]};
 async function startQlog() {
   if (QLOG.started) return; QLOG.started = true;
@@ -1257,7 +1615,7 @@ async function requestAnalysis() {
 const ASK = {q: "", answer: "", status: "", busy: false, ctl: null, used: [], hits: [], ai: undefined};
 const samplePromise = (window.claude && claude.use) ? claude.use("sample").catch(() => null) : Promise.resolve(null);
 samplePromise.then(s => { ASK.ai = s; document.querySelectorAll(".askmode").forEach(e => e.innerHTML = askModeText()); });
-const askModeText = () => ASK.ai ? "Answers by Claude, grounded in the atlas records and citing them." : ASK.ai === null ? (D.public ? `Showing the most relevant records.${D.links?.question_form ? ` For a question they do not answer, use the <a href="${esc(D.links.question_form)}" target="_blank" rel="noopener">question form</a>.` : ""}` : "Showing the most relevant records. Open this atlas on claude.ai to get written answers from Claude, grounded in these records.") : "Checking whether AI answers are available…";
+const askModeText = () => ASK.ai ? `Answers by Claude, grounded in the ${NOUN} records and citing them.` : ASK.ai === null ? (D.public ? `Showing the most relevant records.${D.links?.question_form ? ` For a question they do not answer, use the <a href="${esc(D.links.question_form)}" target="_blank" rel="noopener">question form</a>.` : ""}` : "Showing the most relevant records. Open this " + NOUN + " on claude.ai to get written answers from Claude, grounded in these records.") : "Checking whether AI answers are available…";
 const EXAMPLES = (F.examples && F.examples.length) ? F.examples : ["Which claims hold up best across datasets?", "What happens to microglia?", "Which claims were contradicted when re-tested?", "How diverse are the donor cohorts behind these conclusions?"];
 const CITE = /\[((?:claim|stmt|prog|comp|region|ds|spec|gen|bg):[^\]\n]{1,140})\]/g;
 function md(t) {
@@ -1268,7 +1626,7 @@ function md(t) {
   return h.split(/\n{2,}/).map(p => /^<(ul|h4)/.test(p) ? p : `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
 }
 function askBox(full) {
-  return `<section class="card askcard" id="ask"><div class="sechead"><div>${full ? "" : "<h2>Ask the atlas</h2>"}<p class="askmode">${askModeText()}</p></div></div>
+  return `<section class="card askcard" id="ask"><div class="sechead"><div>${full ? "" : `<h2>Ask the ${esc(NOUN)}</h2>`}<p class="askmode">${askModeText()}</p></div></div>
   <form id="askf" class="askrow"><input id="askq" placeholder="${esc(F.ask_placeholder || "Ask a question, e.g. what happens to oligodendrocytes?")}" value="${esc(ASK.q)}" autocomplete="off"><button type="submit" id="askb">${ASK.busy ? "Working…" : "Ask"}</button>${ASK.busy ? `<button type="button" id="asks">Stop</button>` : ""}</form>
   <div class="examples">${EXAMPLES.map(e => `<button type="button" class="ex" data-q="${esc(e)}">${esc(e)}</button>`).join("")}</div>
   <div id="askout">${askOut(full)}</div></section>`;
@@ -1279,7 +1637,7 @@ function askOut(full) {
   const used = [...new Set(ASK.used)].map(id => DOC[id]).filter(Boolean);
   const logLine = ASK.busy ? "" : ASK.saveError ? `<div class="note">The question could not be saved to the log (${esc(ASK.saveError)}).</div>` :
     ASK.saved ? `<div class="row" style="margin:6px 0"><span class="sub">Saved to the question log.</span> ${ASK.requested ? `<span class="badge"><i style="background:var(--warn)"></i>Analysis requested</span> <span class="sub">It will be run on the harmonised datasets and added as a rated finding.</span>` :
-      `<button type="button" id="askreq" class="ex">The atlas cannot answer this: request an analysis</button>`}</div>` : "";
+      `<button type="button" id="askreq" class="ex">The ${esc(NOUN)} cannot answer this: request an analysis</button>`}</div>` : "";
   return `${ASK.status ? `<div class="note">${esc(ASK.status)}</div>` : ""}${ASK.answer ? `<div class="answer">${md(ASK.answer)}</div>` : ""}${logLine}
   ${used.length ? `<h3>Records Claude opened</h3><div>${used.map(d => `<a class="chip" href="${esc(d.href)}">${esc(d.kind)} · ${esc(d.title.slice(0, 60))}</a>`).join("")}</div>` : ""}
   <h3>Most relevant records</h3><div class="hits">${hits.map(d => `<div class="hit" data-href="${esc(d.href)}"><span class="pill">${esc(d.kind)}</span> <b>${esc(d.title)}</b><div class="sub">${esc(d.text.slice(0, 220))}…</div></div>`).join("") || `<div class="empty">No matching records.</div>`}</div>
@@ -1329,7 +1687,7 @@ ${ctx}`;
 }
 document.addEventListener("submit", e => { if (e.target.id === "askf") { e.preventDefault(); runAsk($("#askq").value); } });
 document.addEventListener("click", e => { if (e.target.id === "askreq") { requestAnalysis(); return; } const x = e.target.closest(".ex"); if (x && x.dataset.q) { $("#askq").value = x.dataset.q; runAsk(x.dataset.q); } if (e.target.id === "asks") ASK.ctl?.abort(); });
-pages.ask = () => `<h1>Ask the atlas</h1><p class="lead">Ask in plain words. Questions are answered from the atlas's ${DOCS.length.toLocaleString()} records: published claims and how they replicated, consensus statements, cross-dataset effects per programme, cell type and brain region, disease specificity, genetics and cohorts. ${D.public ? "Questions the records do not answer can be sent to the maintainers; one that needs a new analysis is run on the harmonised datasets and comes back as a rated finding." : "Every question is kept in the log below; one the atlas cannot answer can be sent for analysis, and its result comes back as a rated finding."}</p>${askBox(true)}
+pages.ask = () => `<h1>Ask the ${esc(NOUN)}</h1><p class="lead">Ask in plain words. Questions are answered from the ${esc(NOUN)}'s ${DOCS.length.toLocaleString()} records: published claims and how they replicated, consensus statements, cross-dataset effects per programme, cell type and brain region, disease specificity, genetics and cohorts. ${D.public ? "Questions the records do not answer can be sent to the maintainers; one that needs a new analysis is run on the harmonised datasets and comes back as a rated finding." : "Every question is kept in the log below; one the " + NOUN + " cannot answer can be sent for analysis, and its result comes back as a rated finding."}</p>${askBox(true)}
   <section class="card"><h2>${D.public ? "Questions" : "Question log"}</h2>${D.public ? "" : `<p class="sub">Questions asked here, newest first, with their answers and what came of them.</p>`}<div id="qlog">${qlogHtml()}</div></section>`;
 
 // ------------------------------------------------------------------ knowledge graph (oktopy.kg via D.kg)
@@ -1465,7 +1823,7 @@ pages.graph = id => {
   return `${f ? `<div class="crumb"><a href="#graph">Knowledge graph</a> › ${esc(f.id)}</div>` : ""}
   <h1>${f ? "Around this record" : "Knowledge graph"}</h1>
   <p class="lead">${f ? `Everything linked to it in the claim store${GV.hops === 2 ? ", two steps out" : ""}: ${ball.ids.length - 1} records${ball.capped ? " (capped at 140; claims are dropped first)" : ""}.`
-    : `The atlas as one network of ${KG.nodes.length.toLocaleString()} records and ${KG.edges.length.toLocaleString()} links: ${nt.map(([t, n]) => `${n} ${KG_TYPE[t]}${n > 1 && !/s$/.test(KG_TYPE[t]) ? "s" : ""}`).join(", ")}. The map below shows the consensus statements, the reference knowledge behind them and the cell types their claims are about (line width = number of claims). Find any record to see its neighbourhood.`}</p>
+    : `The ${esc(NOUN)} as one network of ${KG.nodes.length.toLocaleString()} records and ${KG.edges.length.toLocaleString()} links: ${nt.map(([t, n]) => `${n} ${KG_TYPE[t]}${n > 1 && !/s$/.test(KG_TYPE[t]) ? "s" : ""}`).join(", ")}. The map below shows the consensus statements, the reference knowledge behind them and the cell types their claims are about (line width = number of claims). Find any record to see its neighbourhood.`}</p>
   <p><a class="pill" style="font-size:14px;padding:6px 14px" href="#graph3d${f ? "/" + enc(f.id) : ""}">Explore everything in 3D, full screen →</a></p>
   ${kgControls(f)}
   <div class="kgwrap"><div>${kgSvg(ball, f ? f.i : null)}${kgLegend()}</div>
@@ -1523,8 +1881,8 @@ function g3Ranked(fn, keep = 8) {  // categories by claim count, largest first; 
 }
 const G3_SCHEMES = {
   type: {name: "Record type", of: n => n.type, cats: () => G3_TYPES.map(t => [t, KG_TYPE[t]])},
-  verdict: {name: "Claim verdict", of: n => n.type !== "claim" ? null : /^Supported/.test(n.verdict) ? "s" : /Partly/.test(n.verdict) ? "p" : /Contradicted/.test(n.verdict) ? "c" : /Untested/.test(n.verdict) || !n.verdict ? "u" : "i",
-    cats: () => [["s", "Supported"], ["p", "Partly supported"], ["i", "Inconclusive / no effect"], ["c", "Contradicted"], ["u", "Untested"]],
+  verdict: {name: "Claim verdict", of: n => n.type !== "claim" ? null : /^Supported/.test(n.verdict) ? "s" : /Partly|Likely supported/.test(n.verdict) ? "p" : /Contradicted/.test(n.verdict) ? "c" : /Untested/.test(n.verdict) || !n.verdict ? "u" : "i",
+    cats: () => [["s", "Supported"], ["p", "Likely or partly supported"], ["i", "Inconclusive / no effect"], ["c", "Contradicted"], ["u", "Untested"]],
     col: k => ({s: g3v("--good"), p: g3v("--warn"), i: g3v("--none"), c: g3v("--crit"), u: g3v("--untested")})[k]},
   certainty: {name: "Certainty of the rating", of: n => n.type !== "claim" ? null : /Untested/.test(n.verdict) ? "u" : {High: "h", Moderate: "m", Low: "l", "Very low": "v"}[n.certainty] || "v",
     cats: () => [["h", "High"], ["m", "Moderate"], ["l", "Low"], ["v", "Very low"], ["u", "Untested"]],
@@ -1641,7 +1999,7 @@ function g3Panel() {
   const ecounts = {}; KG.edges.forEach(([, , rel]) => { const g = g3EdgeGroup(rel); ecounts[g] = (ecounts[g] || 0) + 1; }); ecounts.similar = (D.kg.similar || []).length;
   const sc = g3Cats(), cc = {}; KG.nodes.forEach(n => { const k = g3Cat(n); if (k != null) cc[k] = (cc[k] || 0) + 1; });
   const cats = sc._cats.concat(cc.other ? [["other", sc.other || "other"]] : []);
-  return `<div class="g3top"><a href="#graph">← Atlas</a><b>Knowledge graph · 3D</b></div>
+  return `<div class="g3top"><a href="#graph">← ${esc(NOUN_C)}</a><b>Knowledge graph · 3D</b></div>
     <input id="g3q" class="f" placeholder="${G3.pick ? "Pick the second record…" : "Find a record and fly to it…"}" value="${esc(G3.q)}" autocomplete="off"><div id="g3hits"></div>
     <div class="g3seg">Layout <button data-g3mode="network" class="${G3.mode === "network" ? "on" : ""}" title="Claims from the same paper, cell type, region and genes sit together">By context</button><button data-g3mode="meaning" class="${G3.mode === "meaning" ? "on" : ""}">By meaning</button></div>
     <label class="g3row">Colour by <select id="g3scheme">${Object.entries(G3_SCHEMES).map(([k, s]) => `<option value="${k}"${G3.scheme === k ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
@@ -1674,7 +2032,7 @@ function g3Card() {
     <div style="font-weight:600;margin:2px 0 6px">${esc(f.label)}</div>${f.type === "claim" ? `<div>${ratingBadge(f)}</div>` : f.verdict ? `<span class="badge">${esc(f.verdict)}</span>` : ""}
     ${f.type === "claim" && C[f.id.slice(6)] ? (c => `<div class="sub" style="margin-top:4px">${esc([split(c.cell_types).join(", "), split(c.regions).join(", "), KG.byId["paper:" + c.paper]?.label || c.paper].filter(Boolean).join(" · "))}</div>${split(c.genes).length ? `<div class="sub" style="margin-top:2px">Genes: ${esc(split(c.genes).slice(0, 20).join(", "))}${split(c.genes).length > 20 ? " …" : ""}</div>` : ""}`)(C[f.id.slice(6)]) : ""}
     ${tp != null ? `<div class="sub" style="margin-top:4px">Topic: ${esc(D.kg.topics.labels[tp])}</div>` : ""}
-    <div class="g3seg" style="flex-wrap:wrap">${page ? `<a href="${page}">Open its atlas page →</a>` : ""}<button id="g3pathbtn">${G3.pick ? "Pick the second record…" : "Find how it connects to…"}</button></div>
+    <div class="g3seg" style="flex-wrap:wrap">${page ? `<a href="${page}">Open its page →</a>` : ""}<button id="g3pathbtn">${G3.pick ? "Pick the second record…" : "Find how it connects to…"}</button></div>
     ${Object.entries(nb).sort((a, b) => b[1].length - a[1].length).map(([rel, vs]) => `<details${vs.length <= 6 ? " open" : ""}><summary>${esc(rel.replace(/_/g, " "))} <span class="sub">${vs.length}</span></summary>${vs.slice(0, 80).map(([v, a]) => `<a class="chip" data-g3go="${esc(v.id)}">${v.type === "claim" ? `<i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${G3_SCHEMES.verdict.col(G3_SCHEMES.verdict.of(v))}"></i> ` : ""}${esc(g3Name(v).slice(0, 40))}${a.outcome ? " · " + esc(a.outcome.replace("_", " ")) : ""}</a>`).join("")}</details>`).join("")}`;
 }
 function g3Refresh(reheat) {
@@ -1799,13 +2157,14 @@ function route(keepScroll) {
   const raw = location.hash.slice(1) || "home";
   const [path, qs] = raw.split("?"); const parts = path.split("/").map(decodeURIComponent);
   const params = qs ? Object.fromEntries(new URLSearchParams(qs)) : null;
-  const view = parts[0], nav = {reference: "overview", cell: "cells", programme: "programmes", region: "regions", statement: "consensus", claim: "claims", dataset: "datasets", gene: "genes", graph3d: "graph"}[view] || view;
+  const view = parts[0], nav = {reference: "overview", cell: "cells", programme: "programmes", region: "regions", statement: "consensus", claim: "claims", dataset: "datasets", gene: "genes", graph3d: "graph", paper: "papers"}[view] || view;
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.v === nav));
   const fn = pages[view] || pages.home;
   const y = window.scrollY;
   $("#main").innerHTML = view === "overview" ? pages.overview() : view === "summary" ? pages.summary() : view === "home" ? pages.home() : fn(parts[1] ?? params, parts[2]);
   drawUmaps();
   if (view === "claims") bindClaims();
+  if (view === "paper" && parts[2]) setTimeout(() => msFocus(parts[2], true), 80);
   if (view === "ask") startQlog();
   if (view === "graph3d") show3d(parts[1]); else hide3d();
   if (keepScroll === true) window.scrollTo(0, y);

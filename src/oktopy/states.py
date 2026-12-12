@@ -555,9 +555,15 @@ def match_state(text, spec=None):
 GENE_TEMPLATES = ("de_pseudobulk", "geneset_shift", "state_signature", "pathology_correlation")
 
 
+# claim id -> (state, ref_state, test) set by `tests species` for a state's counterpart in the other species
+OVERRIDE = {}
+
+
 def claim_state(ctx, spec=None):
     """(state, ref_state, test) of a contexts row, or None when the claim maps to no state."""
     cid = str(getattr(ctx, "claim_id", ""))
+    if cid in OVERRIDE:
+        return OVERRIDE[cid]
     t = state_claims()
     if cid in t.index:
         r = t.loc[cid]

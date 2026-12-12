@@ -29,6 +29,28 @@ stage_of <- function(u) {  # as oktopy.contrasts.stage_value
 }
 
 fit_one <- function(counts, u, term) {
+  # paired units (a `pair` column, e.g. the animal whose lesioned and intact hemispheres are two units): the
+  # comparison is made within pairs (~ pair + group) on the pairs holding one case and one reference unit (>= 3
+  # pairs, else no fit); donor covariates are constant within a pair and are not used. Units without the column, or
+  # with it empty, are fitted as before.
+  paired <- term == "group" && "pair" %in% names(u) && any(!is.na(u$pair) & nzchar(u$pair))
+  if (paired) {
+    ok <- tapply(as.character(u$group), u$pair, function(x) length(x) == 2 && length(unique(x)) == 2)
+    sel <- !is.na(u$pair) & u$pair %in% names(ok)[ok]
+    if (sum(ok) < 3) return(NULL)
+    counts <- counts[, sel, drop = FALSE]; u <- u[sel]
+    u$pair <- factor(u$pair)
+    design <- model.matrix(~ pair + group, data = u)
+    if (qr(design)$rank < ncol(design) || nrow(design) - ncol(design) < 2) return(NULL)
+    y <- DGEList(counts); keep <- filterByExpr(y, design)
+    if (sum(keep) < 50) return(NULL)
+    y <- calcNormFactors(y[keep, , keep.lib.sizes = FALSE])
+    y <- estimateDisp(y, design); fit <- glmQLFit(y, design, robust = TRUE)
+    tt <- as.data.table(topTags(glmQLFTest(fit, coef = "groupcase"), n = Inf)$table, keep.rownames = "gene")
+    setnames(tt, c("PValue", "FDR"), c("p", "padj"))
+    tt[, covariates := "pair"]
+    return(tt)
+  }
   covs <- c()
   if (all(!is.na(suppressWarnings(as.numeric(u$age)))) && sd(as.numeric(u$age)) > 0) { u$age_s <- scl(as.numeric(u$age)); covs <- c(covs, "age_s") }
   if (all(u$sex %in% c("M", "F")) && length(unique(u$sex)) > 1) { u$sex <- factor(u$sex); covs <- c(covs, "sex") }

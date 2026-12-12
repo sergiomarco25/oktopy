@@ -28,10 +28,13 @@ for a continuous association and its label), and [tests] in config/project.toml:
                  tests each claim in the datasets of the other species, on the counterpart contrast (claims with
                  the contrast "within" keep it; claims whose contrast is not in the table are not testable). Gene
                  symbols match case-insensitively (SPP1 -> Spp1: one-to-one orthologues with the same symbol).
-                 These tests are context only: they go to results/tests/species/, the store's
+                 With `orthology` and `states` (oktopy.orthology) genes go by one-to-one orthologue and states
+                 by their curated counterparts. These tests are context only: they go to results/tests/species/, the store's
                  claim_dataset_species table and the group comparisons (oktopy.groups), never to the rating
   states         true: claims about subpopulations are tested on state labels (oktopy.states, config/states.toml,
                  claims/state_claims.tsv); default false
+  designs        true: claims listed in claims/design_tests.tsv are tested by the curated design named there
+                 (oktopy.designs), before any other test; default false
 Two curated tables switch on tests for single claims (absent: no such tests):
   claims/state_labels.tsv  claims about the share of author-defined states (supertypes, subclusters), tested on the
                            authors' labels in the datasets that carry them (`label_composition_test`)
@@ -70,6 +73,9 @@ PER_CLASS = bool(TESTS.get("signatures_per_class", False))
 # [tests] states = true: claims about subpopulations (states, config/states.toml) are tested on state labels
 # (oktopy.states: share of the group, expression within the state, state against state). Off by default.
 STATES_ON = bool(TESTS.get("states", False))
+# [tests] designs = true: claims listed in claims/design_tests.tsv are tested by the curated design named there
+# (oktopy.designs: spatial niches and neighbourhoods, pseudotime, paths between states, ...). Off by default.
+DESIGNS_ON = bool(TESTS.get("designs", False))
 STAGE_CONTRAST = str(STAGE.get("contrast", "stage"))
 STAGE_LABEL = str(STAGE.get("label", "stage"))
 N_PERM = 2000
@@ -501,11 +507,14 @@ def class_specificity(dataset):
     return pd.read_csv(f, sep="\t", index_col=0) if f.exists() else None
 
 
-def state_existence_test(dataset, regions, classes, genes, max_genes=50):
+def state_existence_test(dataset, regions, classes, genes, max_genes=50, cells=None, rng=None):
     """Do the state's markers co-vary within the cell class beyond random genes matched for mean expression AND
     specificity to the parent class, after removing each gene's dependence on nuclear library size? And do the
-    high-scoring nuclei come from many donors? (Depth and lineage genes alone cannot make a state pass.)"""
-    b = class_cells(dataset, tuple(regions), tuple(classes))
+    high-scoring nuclei come from many donors? (Depth and lineage genes alone cannot make a state pass.)
+    `cells`: log-normalised cells to use instead of class_cells (oktopy.designs passes one group's cells); `rng`: a
+    random stream instead of the shared one (so such a test does not shift the draws of the tests after it)."""
+    rng = RNG if rng is None else rng
+    b = class_cells(dataset, tuple(regions), tuple(classes)) if cells is None else cells
     if b is None:
         return None
     X = b.X.tocsc() if hasattr(b.X, "tocsc") else b.X
@@ -540,7 +549,7 @@ def state_existence_test(dataset, regions, classes, genes, max_genes=50):
     ok = det >= 0.01
     pools = {k: np.where((key == k) & ok)[0] for k in np.unique(key)}
     obs_c = coherence(gi)
-    null = np.array([coherence([int(RNG.choice(pools[key[i]])) if len(pools[key[i]]) else i for i in gi])
+    null = np.array([coherence([int(rng.choice(pools[key[i]])) if len(pools[key[i]]) else i for i in gi])
                      for _ in range(N_RANDOM_SETS)])
     z = (obs_c - null.mean()) / null.std(ddof=1)
     p = (np.sum(null >= obs_c) + 1) / (len(null) + 1)
@@ -549,7 +558,7 @@ def state_existence_test(dataset, regions, classes, genes, max_genes=50):
     # discreteness: share of nuclei above the 99th percentile of scores from random matched sets (expected 1%)
     null_scores = []
     for _ in range(20):
-        Rn = resid([int(RNG.choice(pools[key[i]])) if len(pools[key[i]]) else i for i in gi])
+        Rn = resid([int(rng.choice(pools[key[i]])) if len(pools[key[i]]) else i for i in gi])
         null_scores.append((Rn / (Rn.std(0) + 1e-9)).mean(1))
     thr = np.quantile(np.concatenate(null_scores), 0.99)
     tail_ratio = float((score > thr).mean() / 0.01)
@@ -730,6 +739,11 @@ def test_claim(ctx, dataset, sigs, claim=None):
 
 
 def _test_claim(ctx, dataset, sigs, claim=None):
+    if DESIGNS_ON:  # [tests] designs: claims listed in claims/design_tests.tsv for this dataset (oktopy.designs)
+        from oktopy import designs
+        res = designs.design_test(ctx, dataset, sigs)
+        if res is not None:
+            return res
     regions = [r for r in str(ctx.regions).split(";") if r]
     classes = [c for c in str(ctx.cell_classes).split(";") if c]
     exp = sign_of(ctx.direction)
@@ -915,21 +929,30 @@ def run(mode, ds, part="all", out_dir=None):
         ctx[~ctx.test_template.eq("genetic_enrichment")] if part == "nogwas" else ctx
     claims_all = pd.DataFrame(yaml.safe_load((ROOT / "claims" / "claims.yaml").read_text())).set_index("id")
     todo = ctx[ctx.dataset.eq(ds)] if mode == "internal" else ctx[~ctx.dataset.eq(ds)]
-    if mode in ("cross", "species"):  # retarget regions to this dataset; skip claims that are not testable anywhere
+    designed = set()
+    if DESIGNS_ON:  # claims with a curated design here are tested whatever their context's status
+        from oktopy import designs
+        designed = designs.claims_for(ds)
+    if mode == "regions":  # [rating] region_scope: every claim, own data included, in each other region singly
+        todo = ctx.copy()
+    if mode in ("cross", "species", "regions"):  # retarget regions to this dataset; skip claims not testable anywhere
         have = set(pd.read_csv(H / f"{ds}_donors.tsv", sep="\t").region.astype(str))
         # a claim whose own dataset is not harmonised here ("no dataset") is still tested in every other dataset
-        todo = todo[todo.status.isin(["ok", "no dataset"])].assign(status="ok")
+        todo = todo[todo.status.isin(["ok", "no dataset"]) | todo.claim_id.isin(designed)].assign(status="ok")
         reg = todo.claim_id.map(lambda i: target_regions(
             claims_all.region.get(i) if isinstance(claims_all.region.get(i), list) else [claims_all.region.get(i)], have))
         todo["regions"], todo["region_match"] = reg.str[0].str.join(";"), reg.str[1]
     other_species = species_notes(list(todo.claim_id), claims_all.paper.to_dict() if "paper" in claims_all else {},
                                   ds)
+    if mode == "regions":
+        return _run_regions(todo, ds, sig, claims_all, other_species, have, out_dir)
     if mode == "species":  # only the other species' claims, each on its counterpart contrast
         todo = todo[todo.claim_id.isin(other_species)]
-        return _run_species(todo, ds, sig, claims_all, other_species, out_dir)
+        csp = claim_species(list(todo.claim_id), claims_all.paper.to_dict() if "paper" in claims_all else {})
+        return _run_species(todo, ds, sig, claims_all, other_species, out_dir, csp, dataset_species(ds))
     rows = []
     for c in todo.itertuples():
-        if c.status != "ok":
+        if c.status != "ok" and c.claim_id not in designed:
             rows.append({"claim_id": c.claim_id, "dataset": ds, "outcome": "not_testable", "note": c.status})
             continue
         if c.claim_id in other_species:  # [tests] match_species: not tested (test_claim not called, no draws)
@@ -944,6 +967,38 @@ def run(mode, ds, part="all", out_dir=None):
     df = pd.DataFrame(rows, columns=None if rows else ["claim_id", "dataset", "outcome"])
     df.to_csv(out / f"{ds}.tsv", sep="\t", index=False)
     print(ds, mode, len(df), "rows")
+    if len(df):
+        print(df.outcome.value_counts().to_string())
+    return df
+
+
+def _run_regions(todo, ds, sig, claims_all, other_species, have, out_dir=None):
+    """`tests regions DS` ([rating] region_scope = "claimed"): each claim that names a region, tested in every other
+    region of a dataset that samples several, one region at a time, on the claim's own contrast. A single-region
+    dataset is not tested again (its cross test is already that region's). The rating keeps these tests out of the
+    claim's own rating and rates the claim again per other region (oktopy.rating scope_ratings)."""
+    from oktopy.contexts import REGION_MAP
+    rows = []
+    if len(have) >= 2:
+        for c in todo.itertuples():
+            if c.claim_id in other_species or c.status != "ok" or c.test_template == "genetic_enrichment":
+                continue  # genetic claims are about genes' heritability, not a region's tissue
+            reg = claims_all.region.get(c.claim_id)
+            reg = [r for r in (reg if isinstance(reg, list) else [reg]) if r and isinstance(r, str)]
+            if not reg or "multiple" in reg:
+                continue  # no claimed region: every region is in scope
+            want = set().union(*[REGION_MAP.get(r, set()) for r in reg])
+            role = "source" if c.dataset == ds else "replication"
+            for region in sorted(have - want):
+                for r in test_claim(c._replace(regions=region), ds, sig[sig.claim_id.eq(c.claim_id)],
+                                    claims_all.loc[c.claim_id]):
+                    rows.append({"claim_id": c.claim_id, "dataset": ds, "role": role, "contrast": c.contrast,
+                                 "region_match": "other", "target_region": region, **r})
+    out = (RES / "tests" if out_dir is None else type(RES)(out_dir)) / "regions"
+    out.mkdir(parents=True, exist_ok=True)
+    df = pd.DataFrame(rows, columns=None if rows else ["claim_id", "dataset", "role", "target_region", "outcome"])
+    df.to_csv(out / f"{ds}.tsv", sep="\t", index=False)
+    print(ds, "regions", len(df), "rows" + ("" if len(have) >= 2 else " (one region: its cross test covers it)"))
     if len(df):
         print(df.outcome.value_counts().to_string())
     return df
@@ -964,9 +1019,52 @@ def counterparts(contrast):
     return [] if not v else [v] if isinstance(v, str) else list(v)
 
 
-def _run_species(todo, ds, sig, claims_all, notes, out_dir=None):
+def _gene_spellings(g):
+    g0 = str(g).strip()
+    return [g0, ALIASES.get(g0.upper(), g0), g0.replace("MARCH", "MARCHF") if g0.startswith("MARCH") else g0,
+            g0.replace("SEPT", "SEPTIN") if g0.startswith("SEPT") and not g0.startswith("SEPTIN") else g0]
+
+
+def _species_test(c, ds, sigs, claim, src, dst):
+    """One claim on one counterpart contrast in the other species: genes by orthologue and states by their curated
+    counterpart when [tests.cross_species] names the tables (oktopy.orthology), else as in 0.6.0."""
+    from oktopy import orthology
+    gnote = ""
+    if orthology.enabled():
+        sigs, gnote = orthology.translate_sigs(sigs, src, dst, _gene_spellings)
+    m = None
+    if STATES_ON:
+        from oktopy import states
+        m = states.claim_state(c)
+    cps = orthology.state_counterparts(m[0], src, dst) if m else None
+    if cps is None:  # no state, or no correspondence table: the usual test
+        rs = test_claim(c, ds, sigs, claim)
+        return [{**r, "note": "; ".join(x for x in (r.get("note", ""), gnote) if x)} if gnote else r for r in rs]
+    from oktopy import states
+    st, ref, test = m
+    rcp = [("rest", "same", "", "")] if ref == "rest" else orthology.state_counterparts(ref, src, dst)
+    if not cps or not rcp or not any(x[0] for x in cps) or not any(x[0] for x in rcp):
+        why = next((f"{s}: no counterpart in {dst} ({x[2]}{'; ' + x[3] if x[3] else ''})" for s, xs in
+                    ((st, cps), (ref, rcp)) for x in xs if not x[0]), None) or \
+            f"no {dst} counterpart of state '{st if not cps else ref}' listed (state correspondences)"
+        return [{"template_used": "state_" + test, "outcome": "not_testable", "note": why, "state": st}]
+    out = []
+    for cp, rel, refs, _ in [x for x in cps if x[0]]:
+        for rp, rrel, _, _ in [x for x in rcp if x[0]]:
+            states.OVERRIDE[c.claim_id] = (cp, rp, test)
+            try:
+                rs = test_claim(c, ds, sigs, claim)
+            finally:
+                states.OVERRIDE.pop(c.claim_id, None)
+            snote = f"state {st} -> {cp} ({rel}; {refs})" + (f", {ref} -> {rp} ({rrel})" if ref != "rest" else "")
+            out += [{**r, "state_counterpart": cp, "state_relation": rel,
+                     "note": "; ".join(x for x in (r.get("note", ""), snote, gnote) if x)} for r in rs]
+    return out
+
+
+def _run_species(todo, ds, sig, claims_all, notes, out_dir=None, csp=None, ds_sp=None):
     """`tests species DS`: claims of the other species in DS, on the counterpart contrast. Context only."""
-    rows = []
+    rows, csp = [], csp or {}
     for c in todo.itertuples():
         base = {"claim_id": c.claim_id, "dataset": ds, "claim_contrast": c.contrast, "region_match": c.region_match,
                 "species_note": notes[c.claim_id]}
@@ -977,8 +1075,8 @@ def _run_species(todo, ds, sig, claims_all, notes, out_dir=None):
                          f"no counterpart of contrast '{c.contrast}' in this species ([tests] cross_species)"})
             continue
         # every counterpart the dataset can test (each model is its own test); none testable: the first one's reason
-        per = [(con, test_claim(c._replace(contrast=con), ds, sig[sig.claim_id.eq(c.claim_id)],
-                                claims_all.loc[c.claim_id])) for con in cons]
+        per = [(con, _species_test(c._replace(contrast=con), ds, sig[sig.claim_id.eq(c.claim_id)],
+                                   claims_all.loc[c.claim_id], csp.get(c.claim_id), ds_sp)) for con in cons]
         hit = [(con, rs) for con, rs in per if any(r.get("outcome") != "not_testable" for r in rs)]
         for con, rs in (hit or per[:1]):
             rows += [{**base, "contrast": con, **r} for r in rs]
@@ -994,6 +1092,9 @@ def _run_species(todo, ds, sig, claims_all, notes, out_dir=None):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if len(argv) == 2 and argv[0] == "regions":
+        run("regions", argv[1])
+        return 0
     if len(argv) == 2 and argv[0] == "species":
         if not (MATCH_SPECIES and CROSS_SPECIES):
             print("tests species: needs [tests] match_species = true and [tests] cross_species in config/project.toml")
@@ -1002,7 +1103,7 @@ def main(argv=None):
         return 0
     if len(argv) not in (2, 3) or argv[0] not in ("internal", "cross") or (len(argv) == 3 and
                                                                             argv[2] not in ("gwas", "nogwas", "all")):
-        print("usage: tests internal|cross DATASET [gwas|nogwas];  tests species DATASET")
+        print("usage: tests internal|cross DATASET [gwas|nogwas];  tests species DATASET;  tests regions DATASET")
         return 2
     run(argv[0], argv[1], argv[2] if len(argv) == 3 else "all")
     return 0

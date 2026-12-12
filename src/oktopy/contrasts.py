@@ -44,9 +44,14 @@ def _condition(column, value, where, stage):
             raise ValueError(f"{where}: {column} needs {{min = .., max = ..}}, got {value!r}")
         lo, hi = value.get("min", -np.inf), value.get("max", np.inf)
         return lambda m: stage_value(m, stage).between(lo, hi)
+    if isinstance(value, dict) and value and not set(value) - _RANGE_KEYS:
+        # a numeric range on any column (e.g. age = {min = 0.5}); a unit without a number matches nothing
+        lo, hi = value.get("min", -np.inf), value.get("max", np.inf)
+        return lambda m: pd.to_numeric(_col(m, column), errors="coerce").between(lo, hi)
     if isinstance(value, dict):
         if set(value) != {"contains"}:
-            raise ValueError(f"{where}: {column} = {value!r}; a table condition must be {{contains = \"...\"}}")
+            raise ValueError(f"{where}: {column} = {value!r}; a table condition must be {{contains = \"...\"}} "
+                             "or a range {min = .., max = ..}")
         x = str(value["contains"]).lower()
         return lambda m: _col(m, column).str.lower().str.contains(x, regex=False)
     if isinstance(value, list):
