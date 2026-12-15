@@ -379,6 +379,9 @@ def load_evidence():
       perturbation_downsample results/perturbation/<dataset>/downsample.tsv: donor downsampling
       multiverse_agreement    results/multiverse/agreement.tsv (`oktopy multiverse summary`): other methods per test
       multiverse_confounding  results/multiverse/confounding.tsv: age against each contrast
+      claim_untested          claims/store/claim_untested.tsv (oktopy 0.9.0, `oktopy rating`): why each untested
+                              claim has no test (category, code, reason, fix; oktopy.untested)
+      untested_counts         claims/store/untested_counts.tsv: those counts per category and code
     None of these changes a verdict."""
     def read(f):  # an empty file (a dataset with nothing to perturb) counts as absent
         try:
@@ -388,6 +391,7 @@ def load_evidence():
 
     out = {}
     for name, f in (("rating_test", OUT_GIT / "rating_tests.tsv"), ("claim_meta", RES / "meta" / "claim_meta.tsv"),
+                    ("claim_untested", OUT_GIT / "claim_untested.tsv"), ("untested_counts", OUT_GIT / "untested_counts.tsv"),
                     ("multiverse_agreement", RES / "multiverse" / "agreement.tsv"),
                     ("multiverse_confounding", RES / "multiverse" / "confounding.tsv")):
         if len(d := read(f)):

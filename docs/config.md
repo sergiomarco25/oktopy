@@ -130,7 +130,10 @@ continuous, covariate, within, not_available, unassigned).
 ## Files that set tests of single claims
 `claims/contrast_overrides.tsv` (claim_id, contrast, note), `claims/state_labels.tsv` (a state's share from the
 authors' labels), `claims/sex_claims.tsv` (claims about one sex) and `claims/design_tests.tsv` (curated designs, with
-`[tests] designs`): `claims/CURATED_TESTS.md` in every project.
+`[tests] designs`): `claims/CURATED_TESTS.md` in every project. Since 0.9.0 also `claims/communication_within.tsv`
+(communication inside one group, with `[tests] communication`), dataset `*` in `claims/state_labels.tsv`, and
+`claims/untested_reasons.tsv` (claim_id, category or code, reason, fix: why a claim is untested, where the rules of
+`oktopy.untested` cannot judge).
 Curated gene signatures: `claims/signatures/<paper>.tsv` (`claims/SIGNATURES.md`).
 
 ## Environment variables

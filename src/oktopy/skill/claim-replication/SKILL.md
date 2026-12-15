@@ -124,7 +124,16 @@ template. Agents can extract in parallel (two papers per agent, full text from P
 - Curated tables set the test of single claims where the rules cannot (`claims/CURATED_TESTS.md`): a state's share
   from the authors' own labels in the datasets that carry them (`claims/state_labels.tsv`, labels chosen by one rule
   from the authors' tables); claims about one sex (`claims/sex_claims.tsv` with `[tests] sex`); the field's genetic
-  claims through `[tests] genetic_test` (a module of the field's package).
+  claims through `[tests] genetic_test` (a module of the field's package). Since 0.9.0: a `state_labels.tsv` row
+  with dataset `*` applies to every dataset that carries the labels (e.g. a merged class: `cell_class`
+  "Endothelial;Pericytes"); comparisons of communication inside one group (subpopulation A against B, one pair set
+  against the rest) go in `claims/communication_within.tsv`; a subpopulation no dataset labels can be marker-gated
+  (`gate = true` in `config/states.toml`, markers from the paper or its supplement; none given is a finding: record
+  it in `claims/untested_reasons.tsv` as `publication.no_markers`).
+- Untested claims: `oktopy rating` writes `claims/store/claim_untested.tsv`, one category per untested claim (data,
+  modality, publication, resource, engine, curation, by_design, unclear). Read the `unclear` rows and the categories
+  that need a person (a missing subpopulation's markers, an amyloid measure no dataset has) and settle them with a
+  row in `claims/untested_reasons.tsv` (claim_id, category, code, reason, fix). Report the counts per category.
 
 ### 8. Store, rating, atlas, server
 - `oktopy store`, `oktopy rating`, `oktopy store` again (loads the ratings), `oktopy atlas`, `oktopy serve`.

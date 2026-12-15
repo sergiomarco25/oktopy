@@ -110,7 +110,7 @@ def make_public(con, private_datasets, private_papers, separable_findings=(), re
     # so they are dropped rather than recomputed; per-dataset tables lost their private rows above
     if pd_ or pp:
         have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        gone = [t for t in ("claim_meta", "rating_test") if t in have]
+        gone = [t for t in ("claim_meta", "rating_test", "claim_untested", "untested_counts") if t in have]
         for t in gone:
             con.execute(f"DROP TABLE '{t}'")
         if gone:
@@ -245,8 +245,16 @@ def rerate(public_db, python):
             raise RuntimeError("re-rating failed:\n" + r.stderr[-3000:])
         with open(Path(tmp) / "claim_rating.tsv", newline="") as fh:
             rows = {row["claim_id"]: row for row in csv.DictReader(fh, delimiter="\t")}
+        UNTESTED.clear()  # the untested reasons of the public store (oktopy.untested), written in apply_ratings
+        for name, f in (("claim_untested", "claim_untested.tsv"), ("untested_counts", "untested_counts.tsv")):
+            if (Path(tmp) / f).is_file():
+                with open(Path(tmp) / f, newline="") as fh:
+                    UNTESTED[name] = list(csv.DictReader(fh, delimiter="\t"))
     version = next(iter(rows.values())).get("rating_version", "") if rows else ""
     return rows, version
+
+
+UNTESTED = {}  # table -> rows of the public store's untested reasons (rerate)
 
 
 def _num(v):
@@ -257,7 +265,15 @@ def _num(v):
 
 
 def apply_ratings(con, rows):
-    """Write the new ratings into the claim table and rebuild each claim's evidence text from public tests only."""
+    """Write the new ratings into the claim table and rebuild each claim's evidence text from public tests only. The
+    untested reasons (claim_untested, untested_counts) are replaced by those of the public store's rating."""
+    for name in ("claim_untested", "untested_counts"):
+        con.execute(f"DROP TABLE IF EXISTS '{name}'")
+        recs = UNTESTED.get(name)
+        if recs:
+            cols = list(recs[0])
+            con.execute(f"CREATE TABLE '{name}' ({', '.join(repr(c) for c in cols)})")
+            con.executemany(f"INSERT INTO '{name}' VALUES ({_ph(len(cols))})", [[r[c] for c in cols] for r in recs])
     have = set(_cols(con, "claim"))
     cols = [c for c in RATING_COLS if c in have]
     counts = {}

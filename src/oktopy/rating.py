@@ -335,6 +335,8 @@ def rate_claim(c, t, cohort_of, cov):
             f.append("sorted nuclei")
         if str(r.get("state_source", "")) == "transferred":  # [tests] states: labels from another dataset's authors
             f.append("transferred state labels")
+        if str(r.get("state_source", "")) == "markers":  # [tests] states, 0.9.0: cells gated on the state's markers
+            f.append("marker-gated state labels")
         if str(r.get("state_relation", "")) == "partial":  # other-species rating: the counterpart state overlaps only
             f.append("partial state counterpart")
         inf.at[i, "flag"] = ";".join(f)
@@ -682,7 +684,14 @@ def main():
     # robustness domain, else 2.0.0 (the rules without either switch)
     rt["rating_version"] = SCORE_VERSION if SCHEME == "score" else RATING_VERSION if STATES else "2.1.1" if ROBUSTNESS \
         else "2.0.0"
+    # why each untested claim has no test (oktopy.untested): one category per claim, counts that add up
+    from oktopy import untested
+    un = untested.classify(rt, claims, tests_all)
+    rt["untested_category"] = rt.claim_id.map(un.set_index("claim_id").category).fillna("")
     OUT.mkdir(parents=True, exist_ok=True)
+    un.to_csv(OUT / "claim_untested.tsv", sep="\t", index=False)
+    untested.counts(un).to_csv(OUT / "untested_counts.tsv", sep="\t", index=False)
+    print("untested by category:", un.category.value_counts().to_dict(), "\n")
     rt.round(4).to_csv(OUT / "claim_rating.tsv", sep="\t", index=False)
     (pd.concat(per_test).round(4) if per_test else pd.DataFrame(columns=["claim_id", "dataset"])).to_csv(
         OUT / "rating_tests.tsv", sep="\t", index=False)

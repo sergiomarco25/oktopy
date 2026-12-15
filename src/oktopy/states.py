@@ -9,7 +9,11 @@ config/states.toml (template: oktopy's template/config/states.toml):
                                  labels
   [groups.<group>.states.<name>] species ("human", "mouse", ...; empty: any), markers (canonical genes from the
                                  papers; used only for the agreement check, never as transfer features), match
-                                 (regular expressions on a claim's lower-cased cell_state that map the claim to it)
+                                 (regular expressions on a claim's lower-cased cell_state that map the claim to it),
+                                 gate (0.9.0: true = in datasets without references the state is found from its
+                                 markers, see `gate`)
+  [groups.<group>] (0.9.0)      transfer = false: never transfer labels for this group (e.g. its only references are
+                                 private, or the states are gated); datasets = [...]: label the group only there
   [author.<dataset>.<group>]     the dataset's author labels (obs author_cell_type, or `column`) -> state; labels not
                                  listed are cells of the group in no state ("other"). A dataset with a map for a group
                                  is a reference for that group: its states come from its authors, and states its map
@@ -21,7 +25,11 @@ config/states.toml (template: oktopy's template/config/states.toml):
 Datasets without an author map for a group get transferred labels: the references of the same species give, per
 state, its top marker genes against the rest of the group (canonical markers left out) and a centroid of mean log
 expression; each target cell takes the state whose centroid its expression ranks best with (Spearman over the marker
-genes, SingleR-like); cells correlating with no state above 0 stay "other". Agreement: per dataset and state, the
+genes, SingleR-like); cells correlating with no state above 0 stay "other". Without references (no author map of
+the species, or transfer = false), states with gate = true are marker-gated (0.9.0): a cell is in the state when the
+mean z-scored expression of its markers is in the top `gate_quantile` of the group (default 0.9, the top 10%); source
+"markers", a flag of indirect evidence in the rating like transferred labels, and the markers are left out of the
+claim's genes in the state-vs-state test. Agreement: per dataset and state, the
 AUROC of the canonical-marker score of its cells against the rest of the group. Transferred states with AUROC below
 `min_auc` (or without two canonical markers measured) are not used.
 
@@ -83,7 +91,8 @@ def settings(spec=None):
     return dict(min_cells=int(s.get("min_cells", 20)), min_auc=float(s.get("min_auc", 0.7)),
                 transfer_genes=int(s.get("transfer_genes", 30)), max_ref_cells=int(s.get("max_ref_cells", 3000)),
                 label_column=str(s.get("label_column", "author_cell_type")),
-                transfer_exclude=[str(x) for x in s.get("transfer_exclude", [])])
+                transfer_exclude=[str(x) for x in s.get("transfer_exclude", [])],
+                gate_quantile=float(s.get("gate_quantile", 0.9)))
 
 
 def groups(spec=None):
@@ -92,8 +101,10 @@ def groups(spec=None):
     out = {}
     for g, v in s.get("groups", {}).items():
         st = {n: {"species": str(d.get("species", "")).strip().lower(), "markers": list(d.get("markers", [])),
-                  "match": list(d.get("match", []))} for n, d in v.get("states", {}).items()}
-        out[g] = {"within": list(v.get("within", [])), "states": st}
+                  "match": list(d.get("match", [])), "gate": bool(d.get("gate", False)),
+                  "source": str(d.get("source", ""))} for n, d in v.get("states", {}).items()}
+        out[g] = {"within": list(v.get("within", [])), "states": st, "transfer": bool(v.get("transfer", True)),
+                  "datasets": [str(x) for x in v.get("datasets", [])]}
     return out
 
 
@@ -350,6 +361,33 @@ def marker_auc(ds, lab, markers, X=None):
     return out
 
 
+def gate(ds, X, markers, q=0.9):
+    """Marker-gated labels for states without references (oktopy 0.9.0): per state, the mean z-scored log expression
+    of its markers (z over the group's cells of the dataset); a cell is in a state when its score reaches the state's
+    `q` quantile (default: the top 10% of the group), and in the best-scoring such state when several. Returns
+    (labels array, {state: markers used}); states with fewer than 2 markers measured are left out. The share of a gated
+    state is fixed per dataset, so only differences between donors are informative: the share test compares donors,
+    the state-vs-rest test compares a state's cells with the rest of the group in the same donor."""
+    gi = pd.Series(np.arange(len(genes(ds))), index=pd.Index(genes(ds)).str.upper())
+    gi = gi[~gi.index.duplicated()]
+    labs = np.full(X.shape[0], OTHER, object)
+    best = np.full(X.shape[0], -np.inf)
+    kept = {}
+    for st, mk in markers.items():
+        use = [g.upper() for g in mk if g.upper() in gi.index]
+        if len(use) < 2:
+            continue
+        M = X[:, gi[use].values].toarray()
+        sd = M.std(0)
+        M = (M - M.mean(0)) / np.where(sd > 0, sd, 1)
+        sc = M.mean(1)
+        thr = np.quantile(sc, q)
+        hit = (sc >= thr) & (sc > best) & (sc > sc.min())
+        labs[hit], best[hit] = st, sc[hit]
+        kept[st] = use
+    return labs, kept
+
+
 def model_key(group, species, spec=None):
     s = SPEC if spec is None else spec
     blob = json.dumps({"g": s.get("groups", {}).get(group), "a": {d: v.get(group) for d, v in s.get("author", {}).items()},
@@ -381,6 +419,8 @@ def label(ds, spec=None):
     gs = groups(spec)
     for g, gd in gs.items():
         allowed = states_for(g, sp, spec)
+        if gd["datasets"] and ds not in gd["datasets"]:
+            continue
         if not allowed or not len(group_rows(ds, g, spec)):
             continue
         markers = {st: gd["states"][st]["markers"] for st in allowed}
@@ -390,7 +430,24 @@ def label(ds, spec=None):
             source, refs, top = "author", ds, None
             resolved = set(lab.unique()) - {OTHER}
         else:
-            m = cached_model(g, sp, spec)
+            m = cached_model(g, sp, spec) if gd["transfer"] else None
+            gated = [st for st in allowed if gd["states"][st]["gate"]]
+            if m is None and gated:  # no references: cells high in the state's markers (oktopy 0.9.0)
+                rows = group_rows(ds, g, spec)
+                X = group_matrix(ds, rows)
+                labs, kept = gate(ds, X, {st: gd["states"][st]["markers"] for st in gated}, s["gate_quantile"])
+                lab = pd.Series(labs, index=o.index[rows])
+                cols[g] = lab
+                for st in allowed:
+                    n = int((labs == st).sum())
+                    ok = st in kept and n >= s["min_cells"]
+                    note = ("" if ok else "not a marker-gated state" if st not in gated else
+                            "fewer than 2 markers measured" if st not in kept else "too few cells")
+                    src.append({"group": g, "state": st, "source": "markers", "n_cells": n, "auc": np.nan,
+                                "usable": ok, "references": "markers: " + ",".join(kept.get(st, [])), "note": note,
+                                "median_corr": np.nan})
+                del X
+                continue
             if m is None:
                 continue
             rows = group_rows(ds, g, spec)
@@ -509,6 +566,16 @@ def transfer_features(ds, group):
         return frozenset()
     t = pd.read_csv(f, sep="\t", dtype=str)
     return frozenset(t.gene[t.group.eq(group)].str.upper())
+
+
+def gate_markers(ds, *states):
+    """Markers that gated the given states in dataset ds (upper case; empty for author or transferred labels)."""
+    t = source_table(ds)
+    if t is None:
+        return frozenset()
+    r = t[t.state.isin(states) & t.source.eq("markers")]
+    return frozenset(g.strip().upper() for v in r.references.astype(str) for g in v.replace("markers:", "").split(",")
+                     if g.strip())
 
 
 @lru_cache(maxsize=4)
@@ -703,8 +770,8 @@ def state_test(ctx, ds, sigs):
         rs, why = _usable(ds, ref)
         if rs is None:
             return [{"template_used": label, "outcome": "not_testable", "note": why, **extra}]
-        if rs == "transferred":
-            extra["state_source"] = "transferred"
+        if rs != "author" and extra["state_source"] == "author":
+            extra["state_source"] = rs
         extra["ref_state"] = ref
     exp = retest.sign_of(ctx.direction)
     cons = [c for c in str(ctx.contrast).split("+") if c]
@@ -734,15 +801,15 @@ def state_test(ctx, ds, sigs):
         else:
             dirs = {g: (s if s != 0 else 1) for g, s in signs.items()}
             note = ""
-            if extra["state_source"] == "transferred":  # genes that defined the transfer would test the transfer
+            if extra["state_source"] in ("transferred", "markers"):  # genes that defined the labels would test them
                 tf = transfer_features(ds, group_of(state)) | (transfer_features(ds, group_of(ref)) if ref != "rest"
-                                                                else frozenset())
+                                                                else frozenset()) | gate_markers(ds, state, ref)
                 drop = [g for g in dirs if g.upper() in tf]
                 dirs = {g: v for g, v in dirs.items() if g.upper() not in tf}
-                note = f"{len(drop)} claim genes left out as transfer features" if drop else ""
+                note = f"{len(drop)} claim genes left out as label features" if drop else ""
                 if not dirs:
                     out.append({"template_used": label, "variant": variant, "outcome": "not_testable",
-                                "note": "every claim gene is a transfer feature", **extra})
+                                "note": "every claim gene is a label feature", **extra})
                     continue
             df = versus_test(ds, regions, state, ref, dirs, settings()["min_cells"])
             res = retest.summarise(df, oriented, label, {"variant": variant, **extra})

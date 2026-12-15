@@ -21,6 +21,11 @@ label_column = "author_cell_type"
 # species = "human"                      # empty: any species
 # markers = ["SPP1", "CHI3L1", "MMP9"]   # canonical markers from the papers: the agreement check only
 # match = ["spp1", "profibrotic.*macrophage"]   # regular expressions on a claim's lower-cased cell_state
+# gate = true          # 0.9.0: in datasets without references, the top `gate_quantile` of the group for the markers
+#
+# Group options (0.9.0): transfer = false never transfers this group's labels (e.g. its references are private);
+# datasets = ["a", "b"] labels the group only in these datasets.
+# gate_quantile = 0.9  # top level: marker-gated states take the top 10% of the group's cells by marker score
 
 # Author labels per dataset and group: author label = state. A dataset listed here for a group is a reference for it;
 # labels not listed are cells of the group in no state.

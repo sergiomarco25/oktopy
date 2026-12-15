@@ -20,6 +20,10 @@ datasets ─> loaders ─> harmonise ─> pseudobulk ─> edgeR DE cache ──�
 The rating pools each claim's tests itself (standardised effects, random effects; `claims/RATING.md`). `oktopy meta`
 is a separate summary (Stouffer z per scope: same region, other regions, datasets published after the paper) that
 the rating does not read; since 0.8.0 the store keeps it and the claim page shows it beside the rating's own numbers.
+A claim no dataset could test stays Untested, never false. Since 0.9.0 each untested claim carries one category (not
+enough data of the same kind, another modality, a gap in the publication, a missing resource, a missing engine test,
+missing curation, or untestable by design), a reason in plain words and what would make it testable; the counts add
+up to the untested total (`docs/concepts.md`).
 
 ## Install
 

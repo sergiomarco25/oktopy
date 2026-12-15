@@ -208,7 +208,7 @@ def data(db, public=False):
         public=bool(public), links={"question_form": question_form()} if public else {},
         kg=knowledge_graph(db, public), **species_split(), **synthesis_data(db), **groups_data(db),
         **umaps_data(s["datasets"]), **celltypes_data(s["datasets"]), **manuscripts_data(db, public),
-        **untested_data(), **evidence_data(db))
+        **untested_data(db), **evidence_data(db))
 
 
 def gene_meta(datasets, contrasts, named=(), top=120, labels=None):
@@ -277,8 +277,23 @@ def celltypes_data(datasets):
     return {"celltypes": out} if out else {}
 
 
-def untested_data():
-    """Why claims have no test (claims/untested_reasons.tsv: claim_id, category, reason)."""
+def untested_data(db=None):
+    """Why claims have no test: the store's claim_untested and untested_counts (oktopy.untested, 0.9.0), else the
+    curated claims/untested_reasons.tsv (claim_id, category, reason). untested: {claim: [category label, reason, code,
+    fix, category]}; untested_counts: [{category, code, label, n}]."""
+    if db is not None:
+        con = sqlite3.connect(db)
+        have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        u = pd.read_sql("SELECT * FROM claim_untested", con) if "claim_untested" in have else None
+        n = pd.read_sql("SELECT * FROM untested_counts", con) if "untested_counts" in have else None
+        con.close()
+        if u is not None and len(u):
+            u = u.fillna("")
+            out = {"untested": {r.claim_id: [r.label, r.reason, r.code, r.fix, r.category] for r in u.itertuples()}}
+            if n is not None and len(n):
+                n["n"] = pd.to_numeric(n.n, errors="coerce").fillna(0).astype(int)
+                out["untested_counts"] = recs(n.fillna(""))
+            return out
     f = cfg.REPO / "claims" / "untested_reasons.tsv"
     if not f.exists():
         return {}

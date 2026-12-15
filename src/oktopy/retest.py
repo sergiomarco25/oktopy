@@ -253,7 +253,9 @@ def composition_test(dataset, regions, classes, contrast, expected, units=None, 
     return pd.DataFrame(rows)
 
 
-# claims/state_labels.tsv, one row per claim x dataset whose nuclei carry the claim's state as an author label:
+# claims/state_labels.tsv, one row per claim x dataset whose nuclei carry the claim's state as an author label (0.9.0:
+# dataset "*" applies the row to every dataset whose label column has any of the labels, e.g. label_column cell_class
+# and labels "Endothelial;Pericytes" for a claim about a merged class; a dataset's own row wins over "*"):
 #   claim_id, dataset, label_column (obs column), labels (";"-separated; their nuclei are pooled), within (";"-separated
 #   cell classes forming the denominator; empty: all nuclei of the unit), measure (numeric unit column for a continuous
 #   contrast; empty: the stage), other_datasets (empty: datasets without the labels keep their usual test; "none": they
@@ -283,6 +285,17 @@ def label_obs(dataset, column):
         srt = o.enrichment.astype(str).str.lower().eq("sorted").values
         o = o[np.where(o.cell_class.astype(str).isin(SORTED_CLASSES).values, srt, ~srt)]
     return o
+
+
+def labels_present(dataset, column, labels):
+    """Whether the dataset's nuclei carry any of the labels in `column` (for claims/state_labels.tsv rows with dataset
+    "*"; e.g. column cell_class and labels "Endothelial;Pericytes" for a merged class)."""
+    want = [x.strip() for x in str(labels).split(";") if x.strip()]
+    try:
+        o = label_obs(dataset, column)
+    except (KeyError, FileNotFoundError, OSError):
+        return False
+    return bool(column in o and o[column].astype(str).isin(want).any())
 
 
 def label_composition_test(dataset, regions, spec, contrast):
@@ -787,6 +800,9 @@ def _test_claim(ctx, dataset, sigs, claim=None):
     mine = state_labels()
     mine = mine[mine.claim_id.eq(str(getattr(ctx, "claim_id", "")))]
     lab = mine[mine.dataset.eq(dataset)]
+    if not len(lab) and mine.dataset.eq("*").any():  # 0.9.0: "*" = every dataset whose label column has the labels
+        star = mine[mine.dataset.eq("*")]
+        lab = star[[labels_present(dataset, r.label_column, r.labels) for r in star.itertuples()]]
     if len(lab) and con not in ("within", "sex", "not_available", ""):
         spec = lab.iloc[0]
         df = pd.concat([label_composition_test(dataset, regions, spec, c) for c in con.split("+")], ignore_index=True)
@@ -814,6 +830,17 @@ def _test_claim(ctx, dataset, sigs, claim=None):
             if (spec["metric"] == "top_class" and res.get("outcome") == "reproduced" and df is not None
                     and "is_top" in df and not bool(df.is_top.any())):
                 res["outcome"], res["note"] = "direction_only", res["note"] + "; more DEGs than average, not the most"
+            return [res]
+    if COMM_ON and con == "within":  # 0.9.0: communication inside one group, claims/communication_within.tsv
+        from oktopy import communication
+        if str(getattr(ctx, "claim_id", "")) in communication.within_specs():
+            stmt = str(getattr(claim, "statement", "")) if claim is not None else ""
+            df, how = communication.within_test(ctx, dataset, regions, stmt, unit_logcpm, unit_table,
+                                                input_classes, fname)
+            if df is None:
+                return [{"template_used": "communication_within", "outcome": "not_testable", "note": how}]
+            res = summarise(df, exp if exp else 1, "communication_within")
+            res["note"] = (how + (f"; {res['note']}" if res.get("note") else "")).strip("; ")
             return [res]
     # a communication claim that names genes keeps its gene test (communication_genes, below)
     if (COMM_ON and ctx.test_template == "communication_liana" and (sigs is None or sigs.empty)

@@ -45,7 +45,7 @@ GROUP_COLS = ["claim_id", "grouping", "grp", "k", "datasets", "z", "p", "call", 
 DIFF_COLS = ["claim_id", "grouping", "n_groups", "pattern", "q", "df", "p_between", "larger_in", "few"]
 # templates without a donor-level effect size on a common scale: no test between groups (existence of a state, order
 # along a trajectory, ligand-receptor pairs, one state against another)
-NO_EFFECT = {"state_existence", "trajectory_genes", "communication_genes", "state_versus"}
+NO_EFFECT = {"state_existence", "trajectory_genes", "communication_genes", "state_versus", "communication_within"}
 
 
 def settings(cfg_dict):

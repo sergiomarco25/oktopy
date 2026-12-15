@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.9.0 (2026-12-15)
+
+Why each claim is untested, and tests for subpopulations and within-group comparisons. A project that changes no
+config or curated file is tested and rated exactly as by 0.8.0 (rating rules stay 2.2.0); it gains the untested
+categories.
+
+- Untested categories (`oktopy.untested`, written by `oktopy rating`): every Untested claim gets one category (data,
+  modality, publication, resource, engine, curation, by_design, unclear), a code within it, a reason in plain words,
+  what would make it testable, and the evidence it rests on (the notes of its not-testable rows counted over
+  datasets). The counts add up to the untested total. Outputs `claims/store/claim_untested.tsv`,
+  `untested_counts.tsv`, the column `untested_category` in `claim_rating.tsv`, store tables `claim_untested` and
+  `untested_counts`, a panel on the atlas's methods page and the reason and fix on each untested claim's page. A row
+  in `claims/untested_reasons.tsv` (claim_id, category or code, reason, fix) settles what only a person can judge;
+  free-text categories from earlier versions are read with the same rules. A public release replaces both tables
+  with those of its re-rating, so they hold no private claim or count.
+- Marker-gated subpopulations (`[tests] states`, `gate = true` on a state in `config/states.toml`): in datasets
+  without references the state is the top `gate_quantile` (default 10%) of its group by the mean z-scored expression
+  of its markers. Rated as indirect evidence ("marker-gated state labels", like transferred labels); its markers are
+  left out of the claim's genes in `state_versus`. Group options `transfer = false` (never transfer, e.g. private
+  references) and `datasets = [...]`.
+- Within-group communication (`[tests] communication` plus `claims/communication_within.tsv`): one sender or
+  receiver (a class or a state) against another in the same units, or one pair set against another; per unit the
+  mean log CPM of the pairs (or the share expressed), Wilcoxon signed-rank (`communication_within`).
+- `claims/state_labels.tsv` rows with dataset `*` apply to every dataset whose label column has the labels: a merged
+  class (`cell_class` "Endothelial;Pericytes") or an author label several datasets share.
+- DE landscape `overlap`: optional `contrast` and `region` columns for the first table (late-stage genes in one region
+  against early-stage genes in another).
+
+Checked on copies of three projects with every test switched on and the new curated files: untested claims went
+from 130 to 114, 61 to 59 and 166 to 160 (24 claims gained a verdict, none changed otherwise), and no claim is left
+in `unclear`. With no switch or curated file changed, every store table matches 0.8.0.
+
 ## 0.8.0 (2026-12-15)
 
 Four new re-tests for claims that had no engine test, each opt-in in `[tests]`; a project without the switches is

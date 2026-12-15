@@ -391,6 +391,17 @@ function heatmap(rows, cols, get, o = {}) {
   return s + "</svg>";
 }
 // diverging horizontal bars: items {label, v, sig, tip, href}
+// why claims are untested (oktopy.untested): one category per untested claim; the counts add up to the untested total
+const UNT_COL = {data: "#8f949c", modality: "#2b5c9e", publication: "#c2571a", resource: "#7a5ba8", engine: "#1f7a4d", curation: "#c7881a", by_design: "#5c6670", unclear: "#b4302f"};
+function untestedPanel() {
+  const n = D.untested_counts || [];
+  if (!n.length) return "";
+  const cats = n.filter(r => !r.code && r.category !== "all" && r.n > 0), all = n.find(r => r.category === "all");
+  const codes = cat => n.filter(r => r.category === cat && r.code && r.n > 0);
+  return `<h3>Why ${all ? all.n : ""} claims are untested</h3><p class="mtxt">Each untested claim has one reason, so the counts add up. The reason comes from the engine's own notes on every dataset it tried, or from a curated row where only a person can judge.</p>
+    ${hbars(cats.map(r => ({label: r.label, v: r.n, color: UNT_COL[r.category] || "#5c6670"})), {width: 560, labelW: 260, positive: true, axis: "untested claims"})}
+    <table><thead><tr><th>Reason</th><th class="num">Claims</th></tr></thead><tbody>${cats.map(r => `<tr><td colspan="2"><b style="color:${UNT_COL[r.category] || "inherit"}">${esc(r.label)}</b> (${r.n})</td></tr>` + codes(r.category).map(x => `<tr><td class="sub">${esc(x.label)}</td><td class="num">${x.n}</td></tr>`).join("")).join("")}</tbody></table>`;
+}
 function hbars(items, o = {}) {
   const W = o.width || 560, LW = o.labelW || 230, RH = o.rowH || 22, H = items.length * RH + 36;
   const ext = o.max || niceMax(Math.max(0.1, ...items.map(i => Math.abs(i.v || 0))) * 1.05);
@@ -844,7 +855,7 @@ pages.methods = () => {
     ${outLegend()}<p class="mtxt"><b>Reproduced</b>: same direction, significant. <b>Same direction only</b>: same direction, not significant. <b>Not reproduced</b>: no consistent change. <b>Contradicted</b>: significant in the opposite direction. <b>Not testable</b>: the dataset lacks the cells, region, contrast or genes, with the reason.${SPLIT ? " Claims of one species are also tested in the other species' datasets on the counterpart comparison" + (LENS && LENS.key !== "species" ? ", each mouse model kept apart (" + LENS.cols.filter(g => lensSp(g) === "mouse").map(lensShort).join(", ") + ")" : "") + "; these tests are context and never change a rating." : ""}</p></section>
   <section class="card"><div class="mnum">5</div><h2>Ratings</h2><p class="mtxt">The tests of a claim are pooled into a verdict and a certainty, adapted from GRADE: certainty starts from the number of independent cohorts with an informative test and is lowered for risk of bias, inconsistency, indirectness, imprecision and dependence on the claim's own cohort. Consensus statements are rated from their member claims by one rule.</p>
     <div class="legend">${VORDER.map(v => `<span><i style="background:${VCOL(v)}"></i>${esc(v)}</span>`).join("")}</div></section>
-  <section class="card"><div class="mnum">6</div><h2>Limits</h2><p class="mtxt">${esc(F.data_note || "")} A claim untested here is not a claim refuted: it means no dataset could test it fairly. Effects that need cell-level resolution, spatial context or a measurement absent from these data stay untested.</p></section>`;
+  <section class="card"><div class="mnum">6</div><h2>Limits</h2><p class="mtxt">${esc(F.data_note || "")} A claim untested here is not a claim refuted: it means no dataset could test it fairly. Effects that need cell-level resolution, spatial context or a measurement absent from these data stay untested.</p>${untestedPanel()}</section>`;
 };
 
 pages.overview = () => {
@@ -1304,7 +1315,7 @@ pages.claim = id => {
   ${ratingPanel(c)}${evidenceCard(c)}${scopePanel(c)}
   ${bgBox(BG_OF_CLAIM(id), {claim: id})}
   <section class="card"><div class="two"><div><h2>Evidence across datasets</h2><p class="sub">Test statistic in each dataset where the claim could be tested: z, positive = change in the direction the paper claims. Colour = outcome.</p>
-    ${tested.length ? forest(dot, {width: 560, labelW: 200, axis: "test z (positive = in the claimed direction)", max: zmax}) : `<div class="empty">Not tested${D.untested?.[id] ? `: ${esc(D.untested[id][1])}` : " in the harmonised data."}</div>`}${outLegend()}<div>${strip(id)}</div></div>
+    ${tested.length ? forest(dot, {width: 560, labelW: 200, axis: "test z (positive = in the claimed direction)", max: zmax}) : `<div class="empty">Not tested${D.untested?.[id] ? `: ${esc(D.untested[id][1])}${D.untested[id][3] ? `<div class="sub">${esc(D.untested[id][0])}. What would make it testable: ${esc(D.untested[id][3])}</div>` : ""}` : " in the harmonised data."}</div>`}${outLegend()}<div>${strip(id)}</div></div>
   <div><h2>Context</h2><dl class="kv">
     <dt>Organism</dt><dd>${withIds(c.organisms, c.organism_ids)}${c.organism_note ? ` — ${esc(c.organism_note)}` : ""}</dd>
     <dt>Sample</dt><dd>${esc(c.sample_type)}</dd>

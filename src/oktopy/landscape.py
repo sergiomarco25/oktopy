@@ -15,6 +15,9 @@ claims/landscape.tsv, one row per claim:
   value           specific_share / share_down: the share the claim reports (0-1), kept as the effect to compare
   other_contrast  overlap: the second contrast (default: the claim's contrast)
   other_region    overlap: region of the second DE table (default: the same region)
+  contrast        overlap (0.9.0, optional column): the first table's contrast (default: the claim's)
+  region          overlap (0.9.0, optional column): the first table's region (default: each of the claim's regions);
+                  e.g. late-stage genes in one region against early-stage genes in another
   note            free text
 
 Metrics (one test per region; regions are joined by the usual weighted Stouffer z; the claim's direction is "up" for
@@ -144,15 +147,19 @@ def landscape_test(ctx, dataset, regions, classes, de_table, de_dir, rng):
     rows = []
     for reg in regions:
         if spec["metric"] == "overlap":
-            c2 = spec.get("other_contrast") or con
-            r2 = spec.get("other_region") or reg
+            c1, r1 = spec.get("contrast") or con, spec.get("region") or reg
+            if spec.get("region") and reg != regions[0]:
+                continue  # a fixed first region: one test, not one per claimed region
+            c2 = spec.get("other_contrast") or c1
+            r2 = spec.get("other_region") or r1
             for cls in (want or ["ALL"]):
-                t1, t2 = de_table(dataset, reg, cls, con), de_table(dataset, r2, cls, c2)
+                t1, t2 = de_table(dataset, r1, cls, c1), de_table(dataset, r2, cls, c2)
                 if t1 is None or t2 is None:
                     continue
                 r = overlap(t1, t2)
                 if r is not None:
-                    rows.append({**r, "region": reg, "cell_class": cls, "n_case": np.nan, "n_ref": np.nan})
+                    rows.append({**r, "region": r1, "cell_class": cls,
+                                 "n_case": np.nan, "n_ref": np.nan})
             continue
         use = [c for c in classes_in(de_dir(dataset), reg, con) if c != "ALL"]
         if spec.get("classes"):
