@@ -208,7 +208,7 @@ def data(db, public=False):
         public=bool(public), links={"question_form": question_form()} if public else {},
         kg=knowledge_graph(db, public), **species_split(), **synthesis_data(db), **groups_data(db),
         **umaps_data(s["datasets"]), **celltypes_data(s["datasets"]), **manuscripts_data(db, public),
-        **untested_data())
+        **untested_data(), **evidence_data(db))
 
 
 def gene_meta(datasets, contrasts, named=(), top=120, labels=None):
@@ -284,6 +284,56 @@ def untested_data():
         return {}
     t = pd.read_csv(f, sep="\t", dtype=str).fillna("")
     return {"untested": {r.claim_id: [r.category, r.reason] for r in t.itertuples()}}
+
+
+def evidence_data(db):
+    """The numbers behind each claim's rating for the claim page's evidence card (oktopy 0.8.0; store tables from
+    oktopy.build_store.load_evidence, each optional): per-dataset tests as pooled (rt), leave one donor out (lodo),
+    donor downsampling (down), other methods (mv), the meta step (meta). Rows of datasets not in the store are left
+    out (a public store keeps its own datasets only)."""
+    con = sqlite3.connect(db)
+    have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    in_store = {r[0] for r in con.execute("SELECT dataset FROM dataset")}
+    out = {}
+
+    def q(table, cols):
+        """The columns of `cols` ({column: short name}) the table has; older stores or smaller projects lack some."""
+        got = {r[1] for r in con.execute(f"PRAGMA table_info({table})")}
+        sel = ", ".join(f'"{k}" AS "{v}"' for k, v in cols.items() if k in got)
+        t = pd.read_sql(f"SELECT {sel} FROM {table}", con) if "claim_id" in got else pd.DataFrame()
+        return t
+
+    def keep(t):
+        return t[t.d.isin(in_store)] if "d" in t else t.iloc[0:0]
+
+    def flag(t, cols):
+        for k in cols:
+            if k in t:
+                t[k] = t[k].astype(str).str.lower().eq("true")
+        return t
+
+    if "rating_test" in have:
+        t = q("rating_test", {"claim_id": "c", "dataset": "d", "role": "role", "template_used": "tpl", "outcome": "o",
+                              "zo": "zo", "d": "smd", "se_d": "se", "weight": "w", "flag": "flag", "cohort": "cohort"})
+        out["rt"] = recs(keep(t), 3)
+    if "perturbation_lodo" in have:
+        t = q("perturbation_lodo", {"claim_id": "c", "dataset": "d", "variant": "v", "fragile": "fragile",
+                                    "influential_donor": "infl", "drops": "drops", "drops_changed": "dc"})
+        out["lodo"] = recs(keep(flag(t, ["fragile"])))
+    if "perturbation_downsample" in have:
+        t = q("perturbation_downsample", {"claim_id": "c", "dataset": "d", "fraction": "f",
+                                          "share_reproduced": "sr"})
+        out["down"] = recs(keep(t), 2)
+    if "multiverse_agreement" in have:
+        t = q("multiverse_agreement", {"claim_id": "c", "dataset": "d", "method": "m", "outcome_method": "om",
+                                       "same_outcome": "same", "method_calibrated": "cal"})
+        out["mv"] = recs(keep(flag(t, ["same", "cal"])))
+    if "claim_meta" in have:
+        out["meta"] = recs(q("claim_meta", {"claim_id": "c", "variant": "v", "scope": "scope", "k": "k", "z": "z",
+                                            "p": "p", "I2": "I2", "robustness": "rob"}), 3)
+    out = {k: v for k, v in out.items() if v}
+    con.close()
+    return {"evid": out} if out else {}
 
 
 def manuscripts_data(db, public=False):

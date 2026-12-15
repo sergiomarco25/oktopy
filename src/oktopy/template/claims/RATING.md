@@ -78,7 +78,7 @@ High / Moderate / Low / Very low. Untested claims are always Very low.
 | Risk of bias | > 50% of weight from sorted nuclei in a composition test (datasets in `[rating] enriched_sort` of the project config); opt-in: > 50% of weight from tests confounded with age (below) | — |
 | Inconsistency (effect) | I² ≥ 50%, or < 70% of datasets in the pooled direction, or the 95% prediction interval crosses 0 for a Supported / Contradicted verdict | I² > 75% and < 60% of datasets in the pooled direction |
 | Inconsistency (pattern) | detected in < 50% of datasets while the verdict is Supported or Partly supported | — |
-| Indirectness | > 50% of weight from tests with one mismatch: other region than claimed, a partial proxy for the claimed cell state (signature coverage partial / text only / none), sorted nuclei, or transferred state labels (2.2.0) | > 50% of weight with two mismatches, or non-human evidence in the claim |
+| Indirectness | > 50% of weight from tests with one mismatch: other region than claimed, a partial proxy for the claimed cell state (signature coverage partial / text only / none), sorted nuclei, or transferred state labels (2.2.0) | > 50% of weight with two mismatches, or a claim about an organism listed in `[rating] indirect_organisms` (default: macaque) |
 | Imprecision | effect: CI spans both trivial (< 0.2) and important (> 0.5) effects, or < 200 donor units; pattern: < 200 donor units | a single test, or < 30 donor units |
 | Dependence | > 50% of weight from the source study's own cohort | all weight from the source cohort |
 | Robustness (opt-in) | a sensitivity method asking the primary's question reproduces the claim in none of the datasets where the primary test does | — |
@@ -115,7 +115,14 @@ biobanks (reported, not merged).
 
 Not yet assessed (listed on every rating, as worded in `[rating] not_assessed` of the project config; here: a gradient
 with disease stage, triangulation beyond the reference records, and adjustment for age, sex, post-mortem interval and
-RNA quality). The template families (section 2) are `[rating] effect_templates` and `pattern_templates`.
+RNA quality). Adjustment is partial, not absent: single-gene tests read edgeR fits with age, sex and post-mortem
+interval as covariates where known (`de_cache.R`); the donor signature score and the composition tests are not
+adjusted (the covariate-adjusted donor score is a multiverse method and counts only for robustness).
+
+A mouse (or other non-primate) claim tested in that species' data is direct evidence for that claim and is not marked
+down. How such results bear on human disease is shown separately (other-species tests and group comparisons), never in
+the rating. `[rating] indirect_organisms` lists organisms whose claims are marked down by two levels (default
+`["macaque"]`, the rule since 2.0.0). The template families (section 2) are `[rating] effect_templates` and `pattern_templates`.
 
 ## 6. Thresholds
 

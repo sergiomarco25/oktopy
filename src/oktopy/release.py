@@ -106,6 +106,15 @@ def make_public(con, private_datasets, private_papers, separable_findings=(), re
     con.execute("DELETE FROM question")
     con.execute("DROP TABLE IF EXISTS claim_summary")
     con.execute("UPDATE claim SET tier = NULL, rank = NULL")
+    # evidence tables (0.8.0) that pool across datasets: their numbers (weights, pooled z) include private datasets,
+    # so they are dropped rather than recomputed; per-dataset tables lost their private rows above
+    if pd_ or pp:
+        have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        gone = [t for t in ("claim_meta", "rating_test") if t in have]
+        for t in gone:
+            con.execute(f"DROP TABLE '{t}'")
+        if gone:
+            removed["evidence tables pooled over private data"] = len(gone)
     con.commit()
     return removed
 

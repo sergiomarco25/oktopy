@@ -71,7 +71,22 @@ treat thousands of nuclei from a few people as independent and are not used.
 
 `oktopy tests internal DATASET` tests the claims whose source data the dataset is (internal replication);
 `oktopy tests cross DATASET` tests every other claim in it, with the claim's regions retargeted to the dataset's
-(cross-dataset replication). The test template decides how:
+(cross-dataset replication). The test template decides how. The claim's template (`test_template`, set at extraction)
+is not always the name the result row carries (`template_used`, what actually ran):
+
+| claim template | `template_used` in the tests, store and rating |
+|---|---|
+| `composition_donor` | `composition_clr`; `composition_labels` (authors' labels); `composition_clr_sex` (one sex); `state_share` (states) |
+| `de_pseudobulk` | `de_genes`; `state_expression` (states) |
+| `geneset_shift` | `geneset_shift`; `state_expression`, `state_versus` (states) |
+| `state_signature` | `state_genes_shift`; `state_existence` (contrast `within`) |
+| `pathology_correlation` | `state_genes_shift`; `composition_clr` (share along the stage); `sex_pathology_shift` |
+| `communication_liana` | `communication_genes` (named genes only); `communication_lr` (`[tests] communication`) |
+| `trajectory` | `trajectory_genes` (named genes only) |
+| `genetic_enrichment` | the field's own names (e.g. `gwas_magma`, `twas_de_enrichment`) |
+| any, in `claims/landscape.tsv` | `de_landscape` |
+| any, in `claims/design_tests.tsv` | `design_<name>` |
+
 
 | template | test | unit |
 |---|---|---|
@@ -82,6 +97,11 @@ treat thousands of nuclei from a few people as independent and are not used.
 | `state_signature` with `within` | state existence: the genes' co-expression in nuclei against random genes, with donor spread | nuclei, checked across donors |
 | `genetic_enrichment` | the field's own test (`[tests] genetic_test`, a function of the project's package) | |
 | labels, sex (curated) | a state's share from the authors' own labels (`claims/state_labels.tsv`); claims about one sex (`claims/sex_claims.tsv`) | donor x region |
+| `geneset_shift` etc. with a named set (opt-in, 0.8.0) | a claim that names a process but no genes gets the genes of GO / Reactome / Hallmark sets (`[tests] genesets`, `claims/geneset_claims.tsv`); then the donor signature score | donor x region |
+| `communication_liana` (opt-in, 0.8.0) | ligand-receptor score per unit: ligand in the sender's pseudobulk with receptor in the receiver's, over the pairs the claim names (or all consensus pairs); Mann-Whitney or Spearman (`[tests] communication`) | donor x region |
+| DE landscape (curated, opt-in, 0.8.0) | the shape of the DE result: DEG specificity across classes, the class with most DEGs, share of DEGs down, overlap of two contrasts (`[tests] landscape`, `claims/landscape.tsv`); a pattern test | DEGs of the edgeR fits |
+| `pathology_correlation`, a class's share (opt-in, 0.8.0) | the centred log-ratio share along the stage (`[tests] share_along_stage`) | donor x region |
+| `chromatin_da`, `spatial_neighbourhood`, `trajectory` | no engine test: not testable unless a curated design covers the claim | |
 | `design_*` (curated, opt-in) | a design named per claim in `claims/design_tests.tsv`: niche shares, neighbour enrichment in spatial sections, association with a per-section pathology measure or the authors' pseudotime, order and gene trends along a diffusion pseudotime between labelled states, gene-gene correlation, class ranking, co-expression, presence within one group, composition classifier | donors (sections pooled or donor x grade) |
 
 Regions and cell classes a claim covers are tested separately and combined by a weighted Stouffer z (weights the
@@ -122,7 +142,7 @@ rules are versioned in `claims/RATING.md`; in short:
   is "Supported (no effect)" when the CI lies inside ±0.2.
 - **Certainty**: starts from the number of independent cohorts (3+ High, 2 Moderate, 1 Low), then loses a level for
   each serious problem: risk of bias (sorted nuclei), inconsistency (I², disagreeing datasets), indirectness (other
-  region, partial proxy, non-human evidence), imprecision (wide CI, fewer than 200 donor units; two levels below 30
+  region, partial proxy, a claim about an organism in `[rating] indirect_organisms`), imprecision (wide CI, fewer than 200 donor units; two levels below 30
   or a single test), dependence (most weight from the paper's own cohort). Large effects and support from other
   evidence types can raise it.
 

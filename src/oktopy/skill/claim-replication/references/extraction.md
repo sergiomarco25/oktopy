@@ -66,11 +66,11 @@ record the decision in the project's region glossary.
 | a cell type's share changes | composition_donor | cell classes in the data |
 | a subpopulation's share changes | composition_donor with `cell_state` | the state's markers (gene_source) |
 | gene(s) change in a cell type | de_pseudobulk | the genes |
-| a pathway / gene set changes | geneset_shift | member genes (gene_source); a pathway name alone is not enough |
+| a pathway / gene set changes | geneset_shift | member genes (gene_source); a pathway name alone is not enough, unless the project maps it to a named set (`claims/geneset_claims.tsv`, `oktopy genesets suggest`) |
 | a subpopulation exists / has markers | state_signature | markers |
 | a state or score tracks pathology or clinical measures | pathology_correlation | the stage or measure in the data |
 | genetic risk enriched in a cell type | genetic_enrichment | the field's genetic test |
-| trajectory, chromatin, spatial, communication | trajectory / chromatin_da / spatial_neighbourhood / communication_liana | matching data |
+| trajectory, chromatin, spatial, communication | trajectory / chromatin_da / spatial_neighbourhood / communication_liana | matching data. `chromatin_da`, `spatial_neighbourhood` and `trajectory` have no engine test: the claim stays not testable unless a curated design (`claims/design_tests.tsv`) covers it. `communication_liana` has a ligand-receptor test with `[tests] communication`; name the pairs or pathways in the statement |
 | nothing in expression data could test it | not_testable | reason in `notes` |
 
 ## 7. Per paper, besides the claims

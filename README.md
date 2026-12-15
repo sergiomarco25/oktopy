@@ -5,16 +5,21 @@ claims, re-tests every claim at donor level in its own dataset and in every othe
 rates each claim (a verdict and a GRADE-like certainty) and serves the result as a SQLite claim store, a knowledge
 graph, a browsable atlas page and an MCP server for AI tools.
 
-It is the engine behind two public claim stores, for Parkinson's disease
-([pd-sc-claims](https://github.com/sergiomarco25/pd-sc-claims)) and Alzheimer's disease
-([ad-sc-claims](https://github.com/sergiomarco25/ad-sc-claims)). Nothing in the engine names a disease: a field is
+It is the engine behind three public claim stores, for Parkinson's disease
+([pd-sc-claims](https://github.com/sergiomarco25/pd-sc-claims)), Alzheimer's disease
+([ad-sc-claims](https://github.com/sergiomarco25/ad-sc-claims)) and lung fibrosis
+([lung-fibrosis-sc-claims](https://github.com/sergiomarco25/lung-fibrosis-sc-claims)). Nothing in the engine names a disease: a field is
 config files, one loader per dataset and the claims.
 
 ```
 papers ──> claims/<paper>.yaml ──┐
-                                 ├─> contexts ─> re-tests in every dataset ─> meta-analysis ─> rating ─> store, atlas, MCP
+                                 ├─> contexts ─> re-tests in every dataset ─> rating ─> store, atlas, MCP
 datasets ─> loaders ─> harmonise ─> pseudobulk ─> edgeR DE cache ──┘
 ```
+
+The rating pools each claim's tests itself (standardised effects, random effects; `claims/RATING.md`). `oktopy meta`
+is a separate summary (Stouffer z per scope: same region, other regions, datasets published after the paper) that
+the rating does not read; since 0.8.0 the store keeps it and the claim page shows it beside the rating's own numbers.
 
 ## Install
 
@@ -104,7 +109,7 @@ says which decisions are yours.
 | start | `new`, `example`, `run` (every step below in order) |
 | claims | `schema`, `merge`, `contexts`, `supplements`, `signatures` |
 | per dataset | `harmonise DATASET`, `pseudobulk DATASET`, `de-cache DATASET` |
-| re-tests | `tests internal DATASET`, `tests cross DATASET`, `meta` |
+| re-tests | `tests internal DATASET`, `tests cross DATASET`, `meta` (a summary the rating does not read), `genesets` |
 | store | `store`, `rating`, `atlas`, `serve`, `http` |
 | robustness | `registry`, `calibrate`, `power`, `multiverse` |
 | release | `release VERSION`, `diff`, `linked-data`, `audit`, `config` |

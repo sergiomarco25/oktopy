@@ -368,6 +368,38 @@ def load_questions():
 
 
 # ---------------------------------------------------------------- relations
+def load_evidence():
+    """Report-only tables behind each claim's rating, each present only when its source file exists (oktopy 0.8.0):
+      rating_test             claims/store/rating_tests.tsv: every informative test as the rating pooled it (oriented
+                              z, standardised effect d and its SE, weight, cohort, flags); written by `oktopy rating`,
+                              so present from the second `oktopy store` on
+      claim_meta              results/meta/claim_meta.tsv (`oktopy meta`): Stouffer pooling of the other datasets in four
+                              scopes and a robustness class. The rating does not read it
+      perturbation_lodo       results/perturbation/<dataset>/lodo.tsv (`oktopy perturb`): leave one donor out
+      perturbation_downsample results/perturbation/<dataset>/downsample.tsv: donor downsampling
+      multiverse_agreement    results/multiverse/agreement.tsv (`oktopy multiverse summary`): other methods per test
+      multiverse_confounding  results/multiverse/confounding.tsv: age against each contrast
+    None of these changes a verdict."""
+    def read(f):  # an empty file (a dataset with nothing to perturb) counts as absent
+        try:
+            return pd.read_csv(f, sep="\t") if f.exists() else pd.DataFrame()
+        except pd.errors.EmptyDataError:
+            return pd.DataFrame()
+
+    out = {}
+    for name, f in (("rating_test", OUT_GIT / "rating_tests.tsv"), ("claim_meta", RES / "meta" / "claim_meta.tsv"),
+                    ("multiverse_agreement", RES / "multiverse" / "agreement.tsv"),
+                    ("multiverse_confounding", RES / "multiverse" / "confounding.tsv")):
+        if len(d := read(f)):
+            out[name] = d
+    for kind in ("lodo", "downsample"):
+        fs = sorted((RES / "perturbation").glob(f"*/{kind}.tsv"))
+        parts = [d for d in map(read, fs) if len(d)]
+        if parts:
+            out[f"perturbation_{kind}"] = pd.concat(parts, ignore_index=True)
+    return out
+
+
 def relations(struct, claims, curated=True):
     """Curated statement relations (claims/consensus_statements.tsv; not read when [synthesis] is on, which makes
     its own) and computed agreements and conflicts between composition claims."""
@@ -571,6 +603,7 @@ def main():
                                 RAW_SIGN_TEMPLATES, own_species=dict(zip(full.claim_id, full.organisms)),
                                 labels=labels)
         grp_tables.update(claim_group=cg, claim_group_diff=cd)
+    ev_tables = load_evidence()  # 0.8.0: the numbers behind each rating, for the claim page's evidence card
     syn_tables = {}
     if syn is not None:  # [synthesis]: statements over groups of claims, strata, landing narrative (docs/synthesis.md)
         res = synthesis.build(syn, ROOT, full, tests[["claim_id", "dataset", "outcome"]], datasets)
@@ -605,7 +638,7 @@ def main():
     tables = dict(claim=full, dataset=datasets, donor_group=donor_groups, source=sources,
                   claim_dataset=tests, claim_summary=ev_sum, claim_relation=rel, consensus_statement=stmts,
                   signature=sig_meta, claim_signature=sig_claim, signature_gene=sig_gene,
-                  source_discrepancy=disc, question=load_questions(), background=load_background(), **syn_tables, **grp_tables)
+                  source_discrepancy=disc, question=load_questions(), background=load_background(), **syn_tables, **grp_tables, **ev_tables)
     for k in ("regions", "cell_types", "diseases", "assays", "organisms"):
         tables[f"vocab_{k}"] = _read_tsv(VOCAB / f"{k}.tsv", VOCAB_COLS)
     tables["vocab_contrasts"] = pd.DataFrame([dict(code=k, kind=v[0], case_group=v[1], reference_group=v[2])

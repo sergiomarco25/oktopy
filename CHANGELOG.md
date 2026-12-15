@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.8.0 (2026-12-15)
+
+Four new re-tests for claims that had no engine test, each opt-in in `[tests]`; a project without the switches is
+tested and rated exactly as by 0.7.0 (rating rules stay 2.2.0).
+
+- Gene sets (`[tests] genesets = {LIB = "path.gmt"}` plus `claims/geneset_claims.tsv`): a claim that names a pathway
+  but lists no genes is tested as a donor signature score on the named MSigDB-style sets (5 to 500 genes, kind
+  `pathway_genes`, signature `geneset:<sets>`). `oktopy genesets suggest` proposes sets for each claim from its
+  statement, `oktopy genesets check` checks the mapping file. Claims with their own genes keep them.
+- Cell-cell communication (`[tests] communication = true`, or a table with `resource`): a ligand-receptor claim that
+  names no genes (one that does keeps its gene test) is tested per unit as the mean z-scored ligand and receptor
+  expression of the pairs it names (from the LIANA consensus resource; a complex takes its lowest subunit), between
+  groups or along the stage (`template_used` = `communication_lr`).
+- DE landscape (`[tests] landscape = true` plus `claims/landscape.tsv`): claims about the number, share or overlap
+  of DE genes per class are tested from the DE cache (`specific_share` against one half, `top_class`,
+  `share_down`, `overlap`; `de_landscape`, a pattern template).
+- Share along the stage (`[tests] share_along_stage = true`): a pathology-correlation claim about a class with no
+  genes is tested as that class's share along the stage (`composition_clr`).
+- Claim page: an evidence card with each dataset's d and its standard error (forest plot), the weight it got, its
+  flags, the one-donor-out and donor-downsampling results and the other DE methods. The store loads
+  `rating_test`, `claim_meta`, `multiverse_*` and `perturbation_*` for it; a public release drops `rating_test` and
+  `claim_meta` when private data were pooled into them.
+- `[rating] indirect_organisms` (default `["macaque"]`) names the organisms whose evidence counts as indirect; the
+  default is what earlier versions did, now written in RATING.md, which before said "non-human".
+- The CLI warns when a project's config turns on a switch newer than the oktopy version it pins.
+- Docs: README lists the three public stores and says the meta step is a summary the rating does not read;
+  concepts.md maps claim templates to the test that runs and lists the templates with no engine test (chromatin,
+  spatial, trajectory) and which tests are covariate-adjusted.
+
 ## 0.7.0 (2026-12-12)
 
 - Contrasts: a numeric range on any unit column (`age = {min = 0.5}`), for model ages and other numbers; before,

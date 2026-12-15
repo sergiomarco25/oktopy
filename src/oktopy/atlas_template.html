@@ -1301,7 +1301,7 @@ pages.claim = id => {
   ${c.quote ? `<blockquote>“${esc(c.quote)}” — ${esc(c.location)}${paperHref(c.paper, c.id) && !isF(c) ? ` · <a href="${paperHref(c.paper, c.id)}">read it in the paper →</a>` : ""}</blockquote>` : ""}
   ${isF(c) ? `<div class="sub">Produced by <code>${esc(c.analysis_script)}</code> from <code>${esc(c.analysis_results)}</code>; the evidence is read from that table at every build.${c.notes ? `<br>Note: ${esc(c.notes)}` : ""}</div>` :
     `<div class="sub">${esc(p.title || "")} ${p.doi ? `<a href="https://doi.org/${esc(p.doi)}" target="_blank" rel="noopener">doi:${esc(p.doi)}</a>` : ""}</div>`}
-  ${ratingPanel(c)}${scopePanel(c)}
+  ${ratingPanel(c)}${evidenceCard(c)}${scopePanel(c)}
   ${bgBox(BG_OF_CLAIM(id), {claim: id})}
   <section class="card"><div class="two"><div><h2>Evidence across datasets</h2><p class="sub">Test statistic in each dataset where the claim could be tested: z, positive = change in the direction the paper claims. Colour = outcome.</p>
     ${tested.length ? forest(dot, {width: 560, labelW: 200, axis: "test z (positive = in the claimed direction)", max: zmax}) : `<div class="empty">Not tested${D.untested?.[id] ? `: ${esc(D.untested[id][1])}` : " in the harmonised data."}</div>`}${outLegend()}<div>${strip(id)}</div></div>
@@ -1384,6 +1384,28 @@ function scopePanel(c) {
   return `<section class="card"><div class="sechead"><div><h2>Beyond the claim's scope</h2><p class="sub">The rating above uses only the claim's own scope${reg && REGION_SCOPE ? ` (${esc(reg)}${sp.length ? ", its own species" : ""})` : ""}. Here the claim is rated again where it was not made, each target apart, with the same rules, to see whether it is a more general finding. These ratings never change the one above.</p></div></div>
   ${rg.length ? `<h2 style="font-size:16px">In other regions</h2><p class="sub">The same comparison in each other region, one region at a time.</p>${sum}${rg.map(one).join("")}${rtab}` : ""}
   ${sp.length ? `<h2 style="font-size:16px">In the other species</h2><p class="sub">The claim re-tested in the other species' datasets on the counterpart comparison (genes by one-to-one orthologue, cell states by their curated counterpart), one rating per model.</p>${sp.map(one).join("")}` : ""}</section>`;
+}
+// evidence card (0.8.0): the numbers behind the rating, per dataset; report only, none of it changes a verdict
+const EVI = D.evid || {}, EVI_C = {};
+for (const [k, rows] of Object.entries(EVI)) for (const r of (rows || [])) ((EVI_C[r.c] ??= {})[k] ??= []).push(r);
+function evidenceCard(c) {
+  const e = EVI_C[c.id]; if (!e) return "";
+  const rt = (e.rt || []).slice().sort((a, b) => (b.w || 0) - (a.w || 0));
+  const by = (k, f) => { const o = {}; for (const r of (e[k] || [])) (o[r.d] ??= []).push(f ? f(r) : r); return o; };
+  const lodo = by("lodo"), down = by("down"), mv = by("mv");
+  const ds = [...new Set([...rt.map(r => r.d), ...Object.keys(lodo), ...Object.keys(down), ...Object.keys(mv)])];
+  if (!ds.length && !(e.meta || []).length) return "";
+  const rtd = {}; for (const r of rt) rtd[r.d] = r;
+  const lodoTxt = d => { const l = lodo[d]; if (!l) return "–"; const f = l.filter(r => r.fragile); return f.length ? `<b style="color:var(--crit)">fragile</b>${f[0].infl ? ` (${esc(f[0].infl)})` : ""}` : `stable (${l[0].drops} drops)`; };
+  const downTxt = d => { const l = down[d]; if (!l) return "–"; const m = {}; for (const r of l) (m[r.f] ??= []).push(+r.sr); return Object.keys(m).sort((a, b) => a - b).map(f => f2(m[f].reduce((a, b) => a + b, 0) / m[f].length)).join(" / "); };
+  const mvTxt = d => { const l = (mv[d] || []).filter(r => r.cal); if (!l.length) return "–"; const ok = l.filter(r => r.same); return `<span title="${esc(l.map(r => `${r.m}: ${r.om}`).join("; "))}">${ok.length} of ${l.length} agree</span>`; };
+  const forestRows = rt.filter(r => r.smd != null && r.se != null).map(r => ({label: r.d, est: +r.smd, lo: +r.smd - 1.96 * r.se, hi: +r.smd + 1.96 * r.se, sig: r.o === "reproduced", note: r.w != null ? `${Math.round(100 * r.w)}%` : "", href: `#dataset/${enc(r.d)}`}));
+  if (forestRows.length && c.est != null) forestRows.push({label: "pooled", est: +c.est, lo: +c.lo, hi: +c.hi, sig: true, color: css("--accent"), note: ""});
+  const meta = (e.meta || []).filter(m => (m.v || "both") === "both" || !(e.meta || []).some(x => (x.v || "both") === "both"));
+  return `<section class="card"><div class="sechead"><div><h2>Evidence behind the rating</h2><p class="sub">Every number that went into the rating or tested it, per dataset. Report only: the robustness columns never change the verdict (the multiverse can lower certainty where the project switches it on, as the table above says).</p></div></div>
+  ${forestRows.length ? `<div style="overflow-x:auto">${forest(forestRows, {width: 760, labelW: 170, rowH: 24, axis: "standardised effect d, positive = as claimed (95% CI)", noteW: 50, band: 0.2})}</div><p class="sub">Each dataset's effect as the rating pooled it, weight on the right; the last row is the random-effects pool. Shaded: within ±0.2, a trivial effect.</p>` : ""}
+  ${ds.length ? `<table><thead><tr><th>Dataset</th><th>Outcome</th><th>z (as claimed)</th><th>d ± SE</th><th>Weight</th><th>Flags</th><th>One donor out</th><th>Donors kept 25 / 50 / 75 %: share reproducing</th><th>Other methods</th></tr></thead><tbody>${ds.map(d => { const r = rtd[d] || {}; return `<tr data-href="#dataset/${enc(d)}"><td>${esc(d)}${r.role === "source" ? ` <span class="sub">own data</span>` : ""}</td><td>${r.o ? badge(r.o) : "–"}</td><td>${f2(r.zo)}</td><td>${r.smd != null ? `${f2(r.smd)} ± ${f2(r.se)}` : "–"}</td><td>${r.w != null ? Math.round(100 * r.w) + "%" : "–"}</td><td class="sub">${esc(r.flag || "")}</td><td>${lodoTxt(d)}</td><td>${downTxt(d)}</td><td>${mvTxt(d)}</td></tr>`; }).join("")}</tbody></table>` : ""}
+  ${meta.length ? `<details><summary class="sub">The separate meta step (oktopy meta, not used by the rating)</summary><table><thead><tr><th>Scope</th><th>Datasets</th><th>Combined z</th><th>p</th><th>I²</th><th>Class</th></tr></thead><tbody>${meta.map(m => `<tr><td>${esc(m.scope)}</td><td>${m.k}</td><td>${f2(m.z)}</td><td>${m.p != null ? (+m.p).toExponential(1) : "–"}</td><td>${m.I2 != null ? Math.round(100 * m.I2) + "%" : "–"}</td><td>${esc(m.scope === "all" ? m.rob || "" : "")}</td></tr>`).join("")}</tbody></table></details>` : ""}</section>`;
 }
 function ratingPanel(c) {
   if (!c.verdict) return "";
