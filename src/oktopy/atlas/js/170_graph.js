@@ -6,14 +6,15 @@ const KG = (() => {
   D.kg.edges.forEach(([s, t, rel, a], k) => { adj[s].push(k); adj[t].push(k); });
   return {nodes, byId, adj, edges: D.kg.edges, rel: D.kg.relations};
 })();
-const KG_TYPE = {claim: "claim", paper: "paper", dataset: "dataset", cell: "cell type", region: "region", gene: "gene", theme: "theme", statement: "consensus statement", background: "reference knowledge", question: "question"};
-const KG_GROUP = {statement: "know", background: "know", question: "know", cell: "bio", region: "bio", gene: "bio", theme: "bio", paper: "src", dataset: "src"};
+const KG_TYPE = {claim: "claim", paper: "paper", dataset: "dataset", cell: "cell type", region: "region", gene: "gene", theme: "theme", statement: "consensus statement", background: "reference knowledge", question: "question", experiment: "experiment"};
+const KG_GROUP = {statement: "know", background: "know", question: "know", experiment: "src", cell: "bio", region: "bio", gene: "bio", theme: "bio", paper: "src", dataset: "src"};
 const KG_GROUP_NAME = {know: "Consensus, reference knowledge, questions", bio: "Cell types, regions, genes, themes", src: "Papers and datasets"};
 const KG_LAB = 30, kgLab = n => n.type === "statement" ? (n.short || n.label) : n.label;
 const GV = {hops: 1, genes: true, themes: false, tests: null, q: ""};
 const kgPage = n => {
   const k = n.id.slice(n.type.length + 1);
   if (n.type === "claim" && C[k]) return "#claim/" + enc(k);
+  if (n.type === "experiment" && EXP_ID[k]) return `#claim/${enc(EXP_ID[k].claims[0])}/${enc(k)}`;
   if (n.type === "dataset" && DS[k]) return "#dataset/" + enc(k);
   if (n.type === "statement") return "#statement/" + enc(k);
   if (n.type === "background") return "#reference/" + enc(k);

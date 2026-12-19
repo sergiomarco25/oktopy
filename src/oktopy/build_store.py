@@ -1,13 +1,15 @@
 """Compile the claim store: claims with resolved context, datasets/cohorts, claim <-> dataset evidence, relations.
 
-Inputs (git): claims/claims.yaml, claims/contexts.tsv, claims/vocab/*.tsv (optional), claims/structure_overrides.tsv,
+Inputs (git): claims/claims.yaml, claims/experiments.yaml (optional), claims/contexts.tsv, claims/vocab/*.tsv (optional), claims/structure_overrides.tsv,
   claims/consensus_statements.tsv, claims/source_discrepancies.tsv, claims/claim_evidence.tsv, claims/signatures_all.tsv.gz,
   inventory/papers.tsv, inventory/cohorts.yaml (curated cohort context: ancestry, brain bank, sampling).
-Inputs (lustre): harmonised/<dataset>_donors.tsv, results/tests/{internal,internal_gwas,cross,cross_gwas}/*.tsv.
+Inputs (lustre): harmonised/<dataset>_donors.tsv (and the donor_extras columns of harmonised/<dataset>.h5ad, oktopy.donors), results/tests/{internal,internal_gwas,cross,cross_gwas}/*.tsv.
 Outputs:
   claims/store/claim_structure.tsv        derived subject / predicate / contrast / context per claim (review this)
   claims/store/claims_contextualised.jsonl one self-contained record per claim (for AI retrieval)
   claims/store/validation.tsv             problems found while building
+  claims/store/experiment.tsv             experiment records (claims/experiments.yaml) and their links to claims:
+  claims/store/experiment_claim.tsv       shown with the claims, never read by the rating
   results/store/claim_store.sqlite        all tables (docs/concepts.md)
 
 Inputs that a new project may not have yet (no vocabularies, no tests, no evidence summary, no signatures, no
@@ -29,6 +31,7 @@ import yaml
 
 from oktopy import config as cfg
 from oktopy import contrasts as _contrasts
+from oktopy import donors as _donors
 from oktopy import groups, synthesis
 from oktopy.contexts import CONTRAST_LABELS
 
@@ -367,6 +370,19 @@ def load_questions():
                          for q in items], columns=cols)
 
 
+def load_experiments(full, problems):
+    """claims/experiments.yaml (oktopy merge) -> the experiment and experiment_claim tables; always present, empty
+    without experiments. Links to claims missing from the store are reported and kept out of experiment_claim."""
+    from oktopy import experiments
+    exp, links = experiments.tables(experiments.load_merged(ROOT / "claims" / "experiments.yaml"))
+    exp = pd.DataFrame(exp, columns=experiments.COLUMNS)
+    links = pd.DataFrame(links, columns=["experiment_id", "claim_id"])
+    gone = ~links.claim_id.isin(full.claim_id)
+    for r in links[gone].itertuples():
+        problems.append((r.experiment_id, "claims", f"{r.claim_id} is not in the store"))
+    return dict(experiment=exp, experiment_claim=links[~gone].reset_index(drop=True))
+
+
 # ---------------------------------------------------------------- relations
 def load_evidence():
     """Report-only tables behind each claim's rating, each present only when its source file exists (oktopy 0.8.0):
@@ -607,6 +623,8 @@ def main():
                                 RAW_SIGN_TEMPLATES, own_species=dict(zip(full.claim_id, full.organisms)),
                                 labels=labels)
         grp_tables.update(claim_group=cg, claim_group_diff=cd)
+    exp_tables = load_experiments(full, problems)
+    donor_meta = _donors.load(H, ROOT)  # what each dataset reports about its donors, per diagnosis (never rated)
     ev_tables = load_evidence()  # 0.8.0: the numbers behind each rating, for the claim page's evidence card
     syn_tables = {}
     if syn is not None:  # [synthesis]: statements over groups of claims, strata, landing narrative (docs/synthesis.md)
@@ -632,6 +650,8 @@ def main():
                 cell_type_ids=r.cell_type_ids, assay=r.assay, source_dataset=r.source_dataset,
                 verdict=r.get("verdict"), certainty=r.get("certainty"), origin=r.origin, location=r.location, quote=r.quote),
                 ensure_ascii=False) + "\n")
+    for name, df in exp_tables.items():
+        df.to_csv(OUT_GIT / f"{name}.tsv", sep="\t", index=False)
     pd.DataFrame(problems, columns=["item", "field", "problem"]).to_csv(OUT_GIT / "validation.tsv", sep="\t",
                                                                          index=False)
 
@@ -642,7 +662,8 @@ def main():
     tables = dict(claim=full, dataset=datasets, donor_group=donor_groups, source=sources,
                   claim_dataset=tests, claim_summary=ev_sum, claim_relation=rel, consensus_statement=stmts,
                   signature=sig_meta, claim_signature=sig_claim, signature_gene=sig_gene,
-                  source_discrepancy=disc, question=load_questions(), background=load_background(), **syn_tables, **grp_tables, **ev_tables)
+                  source_discrepancy=disc, question=load_questions(), background=load_background(), **syn_tables, **grp_tables, **ev_tables,
+                  donor_meta=donor_meta, **exp_tables)
     for k in ("regions", "cell_types", "diseases", "assays", "organisms"):
         tables[f"vocab_{k}"] = _read_tsv(VOCAB / f"{k}.tsv", VOCAB_COLS)
     tables["vocab_contrasts"] = pd.DataFrame([dict(code=k, kind=v[0], case_group=v[1], reference_group=v[2])
@@ -653,7 +674,8 @@ def main():
     for name, df in tables.items():
         df.to_sql(name, con, index=False)
     for idx in ("claim_dataset(claim_id)", "claim_dataset(dataset)", "claim_signature(claim_id)",
-                "signature_gene(gene)", "claim_relation(claim_a)", "claim_relation(claim_b)"):
+                "signature_gene(gene)", "claim_relation(claim_a)", "claim_relation(claim_b)",
+                "experiment_claim(claim_id)"):
         con.execute(f"CREATE INDEX IF NOT EXISTS ix_{idx.replace('(', '_').rstrip(')')} ON {idx}")
     con.commit()
     con.close()

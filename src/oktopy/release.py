@@ -93,6 +93,9 @@ def make_public(con, private_datasets, private_papers, separable_findings=(), re
             con.execute(f"DELETE FROM '{t}' WHERE dataset IN ({_ph(len(pd_))})", pd_)
     if pp:
         con.execute(f"DELETE FROM signature WHERE paper IN ({_ph(len(pp))})", pp)
+        if "experiment" in tables:  # experiment records of private papers (their links went with the claims)
+            removed["experiments of private papers"] = con.execute(
+                f"DELETE FROM experiment WHERE paper IN ({_ph(len(pp))})", pp).rowcount
         removed["private papers in the literature inventory"] = con.execute(
             f"DELETE FROM source WHERE paper_id IN ({_ph(len(pp))})", pp).rowcount
     con.execute("DELETE FROM claim_signature WHERE signature_id NOT IN (SELECT signature_id FROM signature)")

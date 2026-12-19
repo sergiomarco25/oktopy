@@ -8,7 +8,8 @@ Start a project
   run         every step below in order for the project's datasets ([pipeline] datasets); --from / --to STEP
 Claims
   schema      write claims/schema/*.json from config/schema.toml
-  merge       validate the per-paper claim files and merge them (claims/claims.yaml, claims.tsv, validation.tsv)
+  merge       validate the per-paper claim and experiment files and merge them (claims/claims.yaml, claims.tsv,
+              experiments.yaml, validation.tsv)
   contexts    map every claim to its dataset, regions, cell classes and contrast (claims/contexts.tsv)
   supplements [--list] [--only REGEX] [PAPER...]: list (--list) or download the papers' supplementary files
               (raw/supplements/); --only: file names matching REGEX in full (re.fullmatch)

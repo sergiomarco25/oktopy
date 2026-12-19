@@ -1,0 +1,21 @@
+# Experiments of a fictitious paper (Jones et al. 2025) for the oktopy worked example. Format: claims/SCHEMA.md.
+- id: jones2025-E01
+  paper: jones2025
+  claims: [jones2025-C02]
+  statement: COL3A1 protein in fibroblasts did not differ significantly between cases and controls.
+  quote: COL3A1 staining of fibroblasts was similar in cases and controls
+  figure: Fig. 2e
+  assay: IHC
+  readout: protein
+  targets: [COL3A1]
+  counterstain: [PDGFRA]
+  region: front
+  cell_type: Fibroblast
+  comparison: case vs control
+  direction: down
+  n_case: 8
+  n_ref: 8
+  unit_of_analysis: donors
+  tissue_source: independent_cohort
+  result: not_significant
+  reported_stat: 'P = 0.31'

@@ -85,4 +85,56 @@ if (run(`GCONS.length`)) {
   ok(main().includes("Across cell types, in each comparison"), "a gene page renders its comparison panel");
   run(`location.hash = "#cell/" + encodeURIComponent(D.genes[0].cell_class); route();`); ok(main().length > 0, "a cell page renders with pooled genes");
 }
-console.log("ok " + checks);
+// experiments (oktopy.experiments): the Claims page filter, the dataset page's own filter bar, claim cards, gene
+// sections and the former claim ids
+let expOk = false;
+if (run(`EXPS.length`)) {
+  const rows = () => (mat().match(/class="mrow"/g) || []).length;
+  const want = run(`new Set(EXPS.flatMap(x => x.claims).filter(c => C[c])).size`), all = run(`D.claims.length`);
+  run(`Object.assign(cf, CF0); cf.exp = "with"; location.hash = "#claims"; route();`);
+  ok(rows() === want && +mat().match(/>(\d+) claims</)[1] === want, "the filter 'With experimental validation' lists the validated claims");
+  ok(mat().includes('class="xmark"'), "validated claims carry the marker");
+  for (const a of run(`EXP_ASSAYS`)) {
+    run(`cf.assay = ${JSON.stringify(a)}; drawMatrix();`);
+    ok(rows() === run(`D.claims.filter(c => (EXP_C[c.id] || []).some(x => x.assay === ${JSON.stringify(a)})).length`), "assay filter " + a);
+  }
+  run(`cf.exp = "without"; cf.assay = ""; drawMatrix();`);
+  ok(rows() === all - want, "the filter 'Without experimental validation' lists the others");
+  run(`Object.assign(cf, CF0);`);
+  const dsx = run(`(EXPS.flatMap(x => x.claims).map(c => C[c]?.ds).find(d => d && DS[d])) || ""`);
+  if (dsx) {
+    run(`location.hash = "#dataset/" + ${JSON.stringify(encodeURIComponent(dsx))}; route();`);
+    ok(main().includes('id="dcfe"') && !main().includes('id="dcfd"'), "a dataset page shows the filter bar without the source-dataset select");
+    run(`dcf.exp = "with"; drawDsClaims();`);
+    const n = (el("#dcl").innerHTML.match(/<tr data-href="#claim\//g) || []).length;
+    ok(n === run(`dsClaims(${JSON.stringify(dsx)}).filter(c => EXP_C[c.id]).length`), "the dataset page filters its claims");
+    ok(run(`cf.exp`) === "", "the dataset page's filter leaves the Claims page's alone");
+    run(`dcf.exp = "";`);
+  }
+  for (const x of run(`EXPS.map(x => [x.id, x.claims[0], x.targets, x.former_claim_id || ""])`)) {
+    const [xid, cid, targets, former] = x;
+    run(`location.hash = "#claim/" + ${JSON.stringify(encodeURIComponent(cid))}; route();`);
+    ok(main().includes("Experimental validation") && main().includes(`id="exp-${xid}"`), `claim ${cid} shows experiment ${xid}`);
+    const g = String(targets).split(";")[0];
+    run(`location.hash = "#gene/" + ${JSON.stringify(encodeURIComponent(g))}; route();`);
+    ok(main().includes("Experimental validations") && main().includes(xid), `gene ${g} lists experiment ${xid}`);
+    if (former) {
+      run(`location.hash = "#claim/" + ${JSON.stringify(encodeURIComponent(former))}; route();`);
+      ok(!main().includes("Unknown claim") && main().includes(`xcard on" id="exp-${xid}"`) && main().includes(`${former} is no longer a claim`), `#claim/${former} opens ${cid} at ${xid}`);
+    }
+  }
+  expOk = true;
+}
+// donor metadata (oktopy.donors): the Datasets page's donor table and each dataset page's panel per diagnosis group
+let donOk = false;
+const donDs = run(`Object.keys(D.donors || {})`);
+if (donDs.length) {
+  run(`location.hash = "#datasets"; route();`);
+  ok(!run(`DCFG.table.length`) || main().includes("<h2>Donor metadata</h2>"), "the Datasets page shows the donor table");
+  for (const d of donDs.slice(0, 5)) {
+    run(`location.hash = "#dataset/" + ${JSON.stringify(d)}; route();`);
+    ok(main().includes("Donors: what this dataset reports"), "dataset " + d + " shows its donor metadata");
+  }
+  donOk = true;
+}
+console.log("ok " + checks + (expOk ? " experiments ok" : "") + (donOk ? " donors ok" : ""));

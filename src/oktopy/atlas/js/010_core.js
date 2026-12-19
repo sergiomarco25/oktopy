@@ -250,6 +250,56 @@ function strip(id) { // one square per dataset, coloured by outcome
     return `<i style="display:inline-block;width:8px;height:12px;border-radius:2px;background:${o ? OUT[o]?.[1] || css("--untested") : "transparent"};border:1px solid ${e && e.role === "source" ? css("--ink") : "transparent"}"${attr(tip(d, [e ? (OUT[e.o]?.[0] || e.o) + (e.role === "source" ? " (source data)" : "") : "not tested"]))}></i>`; }).join("") + `</span>`;
 }
 
+// ------------------------------------------------------------------ experiments (oktopy.experiments): the authors'
+// orthogonal experiments that checked a claim. Shown with the claim, never rated.
+const EXPS = D.experiments || [];
+const EXP_ID = {}, EXP_C = {}, EXP_FORMER = {};
+for (const x of EXPS) { EXP_ID[x.id] = x; for (const c of x.claims || []) (EXP_C[c] ??= []).push(x); if (x.former_claim_id) EXP_FORMER[x.former_claim_id] = x; }
+const EXP_ASSAYS = [...new Set(EXPS.map(x => x.assay).filter(Boolean))].sort();
+const EXP_RES = {confirms: ["Confirms the claim", "var(--good)"], direction_only: ["Same direction, significance not shown", "var(--warn)"],
+  not_significant: ["No significant difference", "var(--none)"], contradicts: ["Contradicts the claim", "var(--crit)"], no_contrast: ["No group comparison", "var(--accent)"]};
+const EXP_TISSUE = {same_donors: "the sequenced donors", same_cohort: "the same cohort, other donors", independent_cohort: "an independent cohort", unknown: "not stated"};
+const expMark = c => EXP_C[c.id] ? `<span class="xmark" title="${esc(EXP_C[c.id].map(x => x.assay).filter((v, i, a) => a.indexOf(v) === i).join(", "))}: checked by the authors with an experiment">◆</span> ` : "";
+const expBadge = x => `<span class="badge"><i style="background:${(EXP_RES[x.result] || ["", "var(--none)"])[1]}"></i>${esc((EXP_RES[x.result] || [x.result])[0])}</span>`;
+const expNum = v => { const n = parseInt(v, 10); return isNaN(n) ? null : n; };
+function expDonors(x) {
+  const a = x.n_case ?? "", b = x.n_ref ?? "";
+  if (a === "" && b === "") return "not reported";
+  return x.comparison === "none" || b === "" ? `${esc(a)} donor${expNum(a) === 1 ? "" : "s"}` : `${esc(a)} vs ${esc(b)} donors`;
+}
+function expFlags(x) {
+  const f = [], n = [x.n_case, x.n_ref].map(expNum).filter(v => v != null);
+  if (x.unit_of_analysis === "unclear") f.push("The paper does not say what the test treated as independent: donors, or cells.");
+  else if (x.unit_of_analysis && x.unit_of_analysis !== "donors" && x.result !== "no_contrast") f.push(`The test treated ${esc(x.unit_of_analysis)} as independent, not donors.`);
+  if (n.length && Math.min(...n) <= 4) f.push(`Only ${Math.min(...n)} donor${Math.min(...n) === 1 ? "" : "s"}${n.length > 1 ? " in the smaller group" : ""}.`);
+  return f;
+}
+const geneChips = l => split(String(l || "").replace(/,/g, ";")).map(g => `<a class="chip" href="#gene/${enc(g)}"><i>${esc(g)}</i></a>`).join("");
+function expCard(x, focus) {
+  const fl = expFlags(x);
+  return `<div class="xcard${focus ? " on" : ""}" id="exp-${esc(x.id)}"><div class="xhead"><b>${esc(x.assay)}</b> · ${esc(x.readout)}<span class="sub"> · ${esc(x.id)}${x.former_claim_id ? ` (was claim ${esc(x.former_claim_id)})` : ""}</span>${expBadge(x)}</div>
+  <div class="xdon">${expDonors(x)}${x.n_units ? `<span class="sub"> · ${esc(x.n_units)}</span>` : ""}</div>
+  ${fl.length ? `<div class="xflag">${fl.join(" ")}</div>` : ""}
+  <p>${esc(x.statement)}</p>
+  <dl class="kv"><dt>Measured</dt><dd>${geneChips(x.targets)}${x.counterstain ? ` <span class="sub">gated on</span> ${geneChips(x.counterstain)}` : ""}</dd>
+  <dt>Comparison</dt><dd>${x.comparison === "none" ? "none" : `${esc(x.comparison)} · ${esc(x.direction)}`}</dd>
+  <dt>Unit of analysis</dt><dd>${esc(x.unit_of_analysis)}</dd><dt>Tissue</dt><dd>${esc(EXP_TISSUE[x.tissue_source] || x.tissue_source)}</dd>
+  ${x.reported_stat ? `<dt>Reported</dt><dd>${esc(x.reported_stat)}</dd>` : ""}
+  <dt>Figure</dt><dd>${x.figure_url ? `<a href="${esc(/^10\./.test(x.figure_url) ? "https://doi.org/" + x.figure_url : x.figure_url)}" target="_blank" rel="noopener">${esc(x.figure)} →</a>` : esc(x.figure)}</dd>
+  ${x.marker_check ? `<dt>Marker check</dt><dd>${esc(x.marker_check)}</dd>` : ""}</dl>
+  ${x.quote ? `<blockquote>“${esc(x.quote)}”</blockquote>` : ""}${x.notes ? `<div class="note">Note: ${esc(x.notes)}</div>` : ""}</div>`;
+}
+function expSection(id, focus) {
+  const l = EXP_C[id]; if (!l) return "";
+  return `<section class="card" id="experiments"><h2>Experimental validation</h2><p class="sub">Experiments the authors ran with another method to check this claim (${l.length}). Shown as reported; they do not change the rating.</p>${l.map(x => expCard(x, x.id === focus)).join("")}</section>`;
+}
+function expGeneSection(g) {
+  const G = String(g).toUpperCase(), has = v => split(String(v || "").replace(/,/g, ";")).some(t => t.toUpperCase() === G);
+  const l = EXPS.filter(x => has(x.targets) || has(x.counterstain)); if (!l.length) return "";
+  return `<section class="card" id="experiments"><h2>Experimental validations (${l.length})</h2><p class="sub">Experiments in which the authors measured <i>${esc(g)}</i> to check a claim; shown, not rated.</p>
+  <table><thead><tr><th>Experiment</th><th>Result</th><th>Donors</th><th>Checks the claim</th></tr></thead><tbody>${l.map(x => `<tr data-href="#claim/${enc(x.claims[0])}/${enc(x.id)}"><td><b>${esc(x.assay)}</b> · ${esc(x.readout)}<div class="sub">${esc(x.figure)}${has(x.targets) ? "" : " · used as a marker"}</div></td><td>${expBadge(x)}</td><td>${expDonors(x)}</td><td>${(x.claims || []).map(c => `<a href="#claim/${enc(c)}/${enc(x.id)}">${esc(c)}</a> ${esc(C[c]?.statement || "")}`).join("<br>")}</td></tr>`).join("")}</tbody></table></section>`;
+}
+
 // ------------------------------------------------------------------ data helpers
 const progRow = (p, c, t) => D.prog.find(r => r.programme === p && r.cell_class === c && r.test === t);
 const PROG_LIST = Object.keys(PROG).filter(p => D.prog.some(r => r.programme === p));
@@ -264,7 +314,7 @@ function claimTable(list, o = {}) {
   if (!list.length) return `<div class="empty">No claims.</div>`;
   const n = o.limit || 400;
   return `${outLegend()}<table><thead><tr><th>Claim</th><th>Statement</th><th>Rating</th><th>Tested in each dataset</th></tr></thead><tbody>${list.slice(0, n).map(c =>
-    `<tr data-href="#claim/${enc(c.id)}"><td class="sub" style="white-space:nowrap">${esc(c.id)}</td><td>${originBadge(c)}${esc(c.statement)}</td><td style="white-space:nowrap">${ratingBadge(c)}</td><td>${strip(c.id)}</td></tr>`).join("")}</tbody></table>${list.length > n ? `<div class="note">${list.length - n} more not shown.</div>` : ""}`;
+    `<tr data-href="#claim/${enc(c.id)}"><td class="sub" style="white-space:nowrap">${esc(c.id)}</td><td>${originBadge(c)}${expMark(c)}${esc(c.statement)}</td><td style="white-space:nowrap">${ratingBadge(c)}</td><td>${strip(c.id)}</td></tr>`).join("")}</tbody></table>${list.length > n ? `<div class="note">${list.length - n} more not shown.</div>` : ""}`;
 }
 
 // ------------------------------------------------------------------ pages

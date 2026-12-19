@@ -83,3 +83,34 @@ record the decision in the project's region glossary.
 - Every quote <= 15 words and found verbatim in the text; every location exists.
 - No claim without comparison, direction and template; no-difference claims phrased explicitly.
 - `oktopy merge` passes; `validation.tsv` lists no errors; ids unique and consecutive.
+- Every experiment record passes the same checks (`pytest tests`, `test_experiments_follow_the_rules`).
+
+## 9. Experiments: the authors' checks of their own claims
+Read Results, every figure legend panel by panel, Methods and the supplementary figures for experiments that check a
+sequencing claim with another method: in situ hybridisation (RNAscope, smFISH), immunostaining (IHC, IF),
+RT-qPCR, western blot, cell or animal models. Each becomes one record in `claims/experiments/<paper_id>.yaml`
+(fields: `claims/SCHEMA.md`, "Experiments"), never a claim.
+
+- Link it (`claims`) to the sequencing claim(s) of the same paper that it checks. Check the link against the full
+  text: an experiment on the share of marker-positive cells checks a composition claim or, if the authors say so, a
+  gene-expression claim, but it cannot tell lower expression from fewer cells; say so in `notes`.
+- `quote`: at most 40 words, verbatim, checked by script against the full text.
+- `figure`: the panel, and `figure_url`: the DOI or the PMC figure page. Never download, commit or embed a figure:
+  most papers are not CC BY, and the store is.
+- `targets` and `counterstain` as gene symbols; map protein and antibody names through
+  `claims/vocab/target_aliases.tsv` and add rows there.
+- Donors per group (`n_case`, `n_ref`) and what the test treated as independent (`unit_of_analysis`); legends often
+  give cells per group, which is not the donor count. `unclear` when the paper does not say.
+- `result` from the reported statistic. Where direction or significance is only visible in the plot, look at the
+  panel and say in `notes` that the value was read from the figure.
+- A comparison other than the claim's (another stage bin, a subset of cases) is allowed for `confirms` and
+  `direction_only` only with a note starting "Comparison differs:".
+- An experiment that checks the marker itself (e.g. that an antibody labels the cell type) is a `marker_check` on
+  the records that use the marker, not a record of its own.
+- Ask the user, listing the cases together, when no claim of the paper fits, when legend and text disagree, when
+  significance or the unit tested is unclear, or when a link would need a claim of another paper.
+- An experiment already stored as a claim (an imaging-only claim, or an experiment inside a claim's `method`) is
+  converted: the record keeps the old claim id in `former_claim_id`, the claim is removed (or reduced to its
+  sequencing part), and `[experiment] claim_modalities` lists the modality so the checks catch the next one.
+- Only when the user decides that such a claim is a conclusion of the paper that no sequencing claim states, it stays
+  a claim: write the reason in its `kept_as_claim` field and add a record of the experiment that links to it.

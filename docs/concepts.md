@@ -33,6 +33,37 @@ A claim that asserts *no* difference (direction NA, "do not differ", "unchanged"
 **reference knowledge** (`claims/background.yaml`) records evidence of other kinds (genetics, imaging, animal work)
 that can support a claim; **questions** (`claims/questions.yaml`) are what users asked of the store.
 
+### Experiments
+
+An **experiment** is an orthogonal wet-lab experiment that the authors ran to check one of their own sequencing
+claims: in situ hybridisation (RNAscope, smFISH), immunostaining (IHC, IF), RT-qPCR, western blot, a cell or animal
+model. Each paper's experiments are a YAML list in `claims/experiments/<paper_id>.yaml`, with ids
+`<paper_id>-E<nn>`. A record names the claims it checks (`claims`), what was measured (`assay`, `readout`, `targets`
+as gene symbols), the groups and direction (`comparison`, `direction`), the donors per group and the unit the test
+treated as independent, whose tissue was used, the figure panel and a quote. Its `result` says how it bears on the
+claim: `confirms` (significant, same direction), `direction_only` (same direction, no test or a failed one),
+`not_significant`, `contradicts` or `no_contrast` (no group comparison, e.g. two markers detected in the same cells).
+Field meanings are in `claims/SCHEMA.md`.
+
+Experiments are shown, never rated. The rating asks whether other datasets reproduce a claim, and an experiment is
+part of the claim's own paper: often on the same donors, often with few of them, often tested on cells rather than
+donors. Counting it as independent support would count the same study twice. The store keeps experiments in their
+own tables, the rating does not read them, and a test checks that every verdict, certainty and score is the same
+with and without them. The atlas shows them on the claim pages, lets readers filter claims by "with experimental
+validation", and lists them on the gene pages.
+
+An experiment is never also a claim. A project lists in `[experiment] claim_modalities` the modalities that only
+experiments have (e.g. `imaging`); a claim with one of them fails the checks, unless its `kept_as_claim` field says
+why it stays a claim (a conclusion of the paper that no sequencing claim states) and a record documents its
+experiment. A claim that was converted to an
+experiment keeps its old id in `former_claim_id`: the atlas sends links to the old id to the experiment, and the
+release diff reports the old id as moved, not removed. `oktopy merge` and the project tests check every record
+(`oktopy.experiments.check`): the schema, the id order, links to sequencing claims of the same paper, no experiment
+stored twice, gene symbols rather than protein names (`claims/vocab/target_aliases.tsv`), and that a record agrees
+with each claim it links to as its result says. A `confirms` or `direction_only` record must have the claim's
+direction and a comparison that resolves to the claim's contrast; a record that tests another grouping says so in
+its notes ("comparison differs: ...").
+
 ## 2. Contexts: from a claim's words to a test
 
 `oktopy contexts` maps every claim to the data that can test it (`claims/contexts.tsv`):
@@ -209,16 +240,25 @@ verdict; the multiverse can lower certainty where a project switches it on:
 
 `oktopy store` builds `results/store/claim_store.sqlite`: claims with their structure (subject, predicate, contrast,
 context) and rating, datasets and donor groups, every test (`claim_dataset`), signatures, papers, relations between
-claims, consensus statements, reference knowledge, questions and vocabularies. Run it, then `oktopy rating`, then
+claims, consensus statements, reference knowledge, questions, experiments (`experiment`, `experiment_claim`), donor metadata (`donor_meta`) and
+vocabularies.
+
+`donor_meta` (`oktopy.donors`) summarises what each dataset reports about its donors, for all donors and per
+diagnosis group: the donor-level columns of `config/harmonise.toml` `obs` (sex, age, the stage column) and its
+`donor_extras`, read from the cell obs of each harmonised file. Counts per value for categories and for numbers with
+few values (stages, scores), otherwise median and range; never a donor's row. The atlas shows them on each dataset
+page and in a table on the Datasets page; the rating does not read them. Run it, then `oktopy rating`, then
 `oktopy store` again to load the ratings.
 
-- **Knowledge graph** (`oktopy.kg`): the store as nodes (claims, genes, cell types, regions, datasets, papers) and
-  edges, exported with a release (GraphML, JSON) and traversed by the server.
+- **Knowledge graph** (`oktopy.kg`): the store as nodes (claims, genes, cell types, regions, datasets, papers,
+  experiments) and edges (an experiment `checks` a claim and `measures_gene` its targets), exported with a release (GraphML, JSON) and traversed by the server.
 - **Atlas** (`oktopy atlas`): one self-contained HTML page (`reports/atlas.html`, works offline) to browse claims,
   ratings, tests, datasets, genes and the graph, with an "Ask the atlas" box. Wording comes from `[atlas]`.
 - **MCP server**: `oktopy serve` (stdio) and `oktopy http` (MCP Streamable HTTP plus REST and OpenAPI) give AI tools
   read-only access: `overview`, `search`, `search_claims`, `get_claim`, `get_dataset`, `get_statement`, `gene`,
   `neighbours`, `connect`, `sql`, `schema`, `list_questions` (and `add_question` when writing is allowed).
+  `get_claim` returns the claim's experiments, `search_claims` filters by `has_experiment` and `assay`, and `gene`
+  lists the experiments that measured the gene.
 
 ## 9. Releases and private data
 

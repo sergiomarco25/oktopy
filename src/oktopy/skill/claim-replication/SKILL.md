@@ -71,6 +71,10 @@ its orientation; the direction; the genes the claim names and where its full gen
 template. Agents can extract in parallel (two papers per agent, full text from PMC); then merge and validate:
 `oktopy merge` (claims.yaml, validation.tsv), `pytest tests`.
 
+The orthogonal experiments the authors ran to check a claim (in situ hybridisation, immunostaining, RT-qPCR,
+western blot, cell or animal models) are not claims: they go to `claims/experiments/<paper_id>.yaml`, each linked to
+the claims it checks (`references/extraction.md` section 9). They are shown in the atlas, never rated.
+
 ### 4. Contexts: which test, on which contrast, in which cells and regions
 - `config/contexts.toml` maps each claim's comparison text to a contrast code (ordered regex rules), claim cell types
   to cell classes, claim regions to dataset regions, and flags no-difference claims (`null_pattern`). `oktopy contexts`

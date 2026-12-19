@@ -6,7 +6,8 @@ then:  cd DIR && oktopy run        (or: snakemake --cores 4)
 
 DIR is made by `oktopy new` and then given the example's field: two regions (front, back), four cell classes with
 marker genes, a case-control contrast and a disease stage, two dataset loaders that simulate nuclei with planted
-effects (src/example_claims/build/_synthetic.py), and ten claims whose true answer is known. `oktopy run` harmonises
+effects (src/example_claims/build/_synthetic.py), ten claims whose true answer is known, and four experiments the
+fictitious authors ran to check their claims (claims/experiments/; shown, never rated). `oktopy run` harmonises
 both datasets, builds pseudobulk and the edgeR DE cache, re-tests every claim in both datasets, pools the tests,
 rates every claim and writes the store and the atlas (reports/atlas.html). EXAMPLE.md in DIR lists the expected
 verdicts.
@@ -26,7 +27,8 @@ DESCRIPTION = ("Claims of two fictitious papers on an example disease, re-tested
 # config edits on top of the template (the field's vocabularies, datasets and wording)
 EDITS = {
     "config/schema.toml": [('region = ["multiple"]', 'region = ["front", "back", "multiple"]'),
-                           ('cell_type = ["All"]', 'cell_type = ["Epithelial", "Immune", "Fibroblast", "Endothelial", "All"]')],
+                           ('cell_type = ["All"]', 'cell_type = ["Epithelial", "Immune", "Fibroblast", "Endothelial", "All"]'),
+                           ("claim_modalities = []", 'claim_modalities = ["imaging"]')],
     "config/project.toml": [
         ("datasets = []", 'datasets = ["smith2024", "jones2025"]'),
         ("default_mem_gb = 64", "default_mem_gb = 4"),
@@ -41,7 +43,7 @@ EDITS = {
                          '"Is SPP1 up in immune cells?"]'),
     ],
 }
-REMOVE = ["claims/example2024.yaml", f"src/{PACKAGE}/build/example2024.py"]
+REMOVE = ["claims/example2024.yaml", "claims/experiments/example2024.yaml", f"src/{PACKAGE}/build/example2024.py"]
 
 
 def edit(out, rel, pairs):

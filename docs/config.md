@@ -8,7 +8,7 @@ says what each setting does and which command reads it.
 | file | what | read by |
 |---|---|---|
 | `config/project.toml` | paths, pipeline, release rules, facts about the field | every command |
-| `config/schema.toml` | the claim schema: required fields, vocabularies, field descriptions | `schema`, `merge`, project tests |
+| `config/schema.toml` | the claim and experiment schemas: required fields, vocabularies, field descriptions | `schema`, `merge`, project tests |
 | `config/contrasts.toml` | which donors are case and reference in each contrast; the stage | `pseudobulk`, `de-cache`, `tests` |
 | `config/harmonise.toml` | the harmonised data schema, cell classes, marker genes, labelling rules | `harmonise`, `pseudobulk`, `tests` |
 | `config/contexts.toml` | how claim text maps to contrasts, cell classes and regions | `contexts`, `store` |
@@ -96,6 +96,10 @@ glossary page (`#glossary`, `oktopy.glossary`) can be reworded or extended per p
 embedding, 6000), `min_cells` (classes shown, 20), `top_genes` (DEGs per class; default 8, 6 with more than 8 classes, 5
 with more than 16), `notes` (TSV with `dataset`, `label_source`, `notes`; default `inventory/celltypes_notes.tsv`).
 
+`[atlas.donors]`: the donor metadata of the dataset pages and the Datasets page. `labels` (`[atlas.donors.labels]`,
+column = label), `hide` (columns never shown, e.g. pairing ids), `table` (the columns of the Datasets page's donor
+table; default the columns that at least two datasets report).
+
 ### `[server]`
 `instructions` (a file next to `project.toml`) and `examples` (ids quoted in the tool descriptions: a claim, gene,
 cell type, region, dataset, paper of this store).
@@ -114,6 +118,18 @@ cell type, region, dataset, paper of this store).
 `cell_type` for the field and keep the others), `[text]` and `[finding_text]` (field descriptions, written into the
 JSON Schemas). After a change: `oktopy schema`, and give every region code a row in `claims/REGIONS.md`.
 
+`[experiment]` sets the experiment records (`claims/experiments/`, docs/concepts.md section 1):
+
+| key | meaning |
+|---|---|
+| `claim_modalities` | modalities that only experiments may have, never a claim, e.g. `["imaging"]`; default none |
+| `required` | required fields of a record |
+| `[experiment.vocab]` | allowed `assay`, `readout`, `unit_of_analysis`, `tissue_source` and `result` values; regions, cell types and directions use `[vocab]` |
+| `[experiment.text]` | field descriptions, written into `claims/schema/experiment.schema.json` |
+
+Protein and antibody names map to gene symbols in `claims/vocab/target_aliases.tsv` (`alias`, `symbol`, `note`);
+records name targets by symbol, and an alias in `targets` or `counterstain` fails the checks.
+
 ## `config/contrasts.toml`
 `[contrasts.<code>]` with `case` and `ref` tables of conditions on the unit metadata; a unit belongs to a side when
 all conditions hold: `column = "value"`, `column = ["a", "b"]`, `column = {contains = "x"}`, a stage range
@@ -124,7 +140,7 @@ there matches nothing). `[stage]`: `name`, `columns` (the first with values is t
 
 ## `config/harmonise.toml`
 `obs` (cell metadata every harmonised dataset carries), `donor_extras` (more donor-level columns for the unit
-table), `regions`, `diseases`, `cell_classes` (with `Unknown`), `sorted_classes` (classes tested on sorted nuclei in
+table and the atlas's donor metadata), `regions`, `diseases`, `cell_classes` (with `Unknown`), `sorted_classes` (classes tested on sorted nuclei in
 datasets mixing sorted and unsorted nuclei), `[markers]` (canonical genes per class, at least 2 detected), and
 `[labelling]`: a two-step call (lineage, then neuron subtype: `neuron_subtypes`, `pan_neuronal`, `subtype_min_z`,
 `precedence`; leave empty for a one-step call), `min_raw`, `[labelling.region_only]` (classes plausible only in some

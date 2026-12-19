@@ -186,10 +186,39 @@ def t_search(query, types=None, limit=20):
     return dict(n_hits=len(hits), results=[_node_brief(n) for _, n in hits[:limit]])
 
 
+def _has_experiments():
+    return bool(S.rows("SELECT name FROM sqlite_master WHERE type='table' AND name='experiment_claim'"))
+
+
+def _experiments_of(claim_id):
+    if not _has_experiments():
+        return []
+    return [_clean(x) for x in S.rows("SELECT x.* FROM experiment x JOIN experiment_claim e ON "
+                                      "e.experiment_id = x.experiment_id WHERE e.claim_id = ? ORDER BY "
+                                      "x.experiment_id", (claim_id,))]
+
+
+def _bool(v):
+    return v if isinstance(v, bool) or v is None else str(v).strip().lower() in ("1", "true", "yes")
+
+
 def t_search_claims(query="", cell_type=None, region=None, gene=None, paper=None, verdict=None, origin=None,
-                    theme=None, limit=25):
+                    theme=None, has_experiment=None, assay=None, limit=25):
     limit = _int(limit, 25, 1, MAX_ROWS)
     where, args = [], []
+    has_experiment = _bool(has_experiment)
+    if assay and has_experiment is None:
+        has_experiment = True
+    if has_experiment is not None or assay:
+        if not _has_experiments():
+            if has_experiment:
+                return dict(n_matches=0, claims=[], note="This store has no experiment records.")
+        else:
+            sub = ("SELECT e.claim_id FROM experiment_claim e JOIN experiment x ON x.experiment_id = e.experiment_id"
+                   + (" WHERE x.assay = ?" if assay else ""))
+            where.append(f"claim_id {'IN' if has_experiment else 'NOT IN'} ({sub})")
+            if assay:
+                args.append(assay)
     for col, val in (("cell_types", cell_type), ("regions", region), ("genes", gene), ("themes", theme)):
         if val:
             where.append(f"(';' || REPLACE({col}, '; ', ';') || ';') LIKE ?")
@@ -231,7 +260,8 @@ def t_get_claim(claim_id):
     disc = S.rows("SELECT finding, evidence, found_by FROM source_discrepancy WHERE claim_id = ?", (claim_id,))
     return dict(claim=c, tests=[_clean(t) for t in tests],
                 not_testable_in=[f"{u['dataset']}: {u['note']}" if u["note"] else u["dataset"] for u in untestable],
-                relations=rel, reference_knowledge=bg, source_discrepancies=disc)
+                relations=rel, reference_knowledge=bg, source_discrepancies=disc,
+                experiments=_experiments_of(claim_id))
 
 
 def t_get_dataset(dataset):
@@ -277,7 +307,15 @@ def t_gene(symbol, include_signatures=True, limit=40):
                      "JOIN claim_signature cs ON cs.signature_id = sg.signature_id WHERE sg.gene = ? "
                      "ORDER BY sg.rank LIMIT ?", (sym, limit))
         out["claims_whose_signature_contains_gene"] = [_clean(x) for x in sig]
-    if not named and not out.get("claims_whose_signature_contains_gene"):
+    if _has_experiments():
+        exps = S.rows("SELECT x.experiment_id, x.assay, x.readout, x.targets, x.counterstain, x.result, x.figure, "
+                      "x.statement, group_concat(e.claim_id, ';') claims FROM experiment x LEFT JOIN experiment_claim e "
+                      "ON e.experiment_id = x.experiment_id WHERE (';' || UPPER(x.targets) || ';') LIKE ? "
+                      "OR (';' || UPPER(x.counterstain) || ';') LIKE ? GROUP BY x.experiment_id",
+                      (f"%;{sym};%", f"%;{sym};%"))
+        if exps:
+            out["experiments_measuring_gene"] = [_clean(x) for x in exps]
+    if not named and not out.get("claims_whose_signature_contains_gene") and not out.get("experiments_measuring_gene"):
         out["note"] = "Gene not named by any claim nor in any claim signature."
     return out
 
@@ -385,11 +423,17 @@ TOOLS = {
                        "paper": {**S_STR, "description": f"paper id, e.g. {EX['paper']}; this-study for findings"},
                        "verdict": {**S_STR, "description": "Supported, Likely supported, Partly supported, Inconclusive, No effect, Likely not, "
                                    "Contradicted, Untested"},
-                       "origin": {**S_STR, "description": "published or finding"}, "theme": S_STR, "limit": S_INT},
+                       "origin": {**S_STR, "description": "published or finding"}, "theme": S_STR,
+                       "has_experiment": {"type": "boolean", "description": "true: only claims the authors checked "
+                                          "with an orthogonal experiment (in situ, immunostaining, RT-qPCR, ...); "
+                                          "false: only claims without one"},
+                       "assay": {**S_STR, "description": "only claims with an experiment of this assay, e.g. "
+                                 "RNAscope, IHC, RT-qPCR"}, "limit": S_INT},
                       []),
     "get_claim": (t_get_claim, "Everything about one claim: statement, quote and location in the paper, full context "
                   "(organism, region, cell type, contrast, cohort), rating with reasons, per-dataset re-test results, "
-                  "relations, reference knowledge and known source discrepancies.",
+                  "relations, reference knowledge, known source discrepancies and the authors' orthogonal experiments that "
+                  "checked it (shown, never rated).",
                   {"claim_id": {**S_STR, "description": f"e.g. {EX['claim']} or {EX['finding']}"}}, ["claim_id"]),
     "get_statement": (t_get_statement, "A consensus statement with its verdict, the claims that support or oppose it "
                       "(with their ratings) and the reference knowledge behind it.",
@@ -398,7 +442,8 @@ TOOLS = {
     "get_dataset": (t_get_dataset, "One dataset/cohort: assay, regions, donors by disease, ancestry, brain banks, "
                     "staging, sampling, the claims made from it and the outcomes of tests run in it.",
                     {"dataset": S_STR}, ["dataset"]),
-    "gene": (t_gene, "Claims that name a gene, and claims whose published signature contains it (with rank).",
+    "gene": (t_gene, "Claims that name a gene, claims whose published signature contains it (with rank), and the "
+             "authors' experiments that measured it.",
              {"symbol": S_STR, "include_signatures": {"type": "boolean"}, "limit": S_INT}, ["symbol"]),
     "neighbours": (t_neighbours, "Knowledge-graph neighbourhood of a node (1-3 hops), optionally restricted to "
                    f"relation or node types. Node by id (claim:{EX['claim']}, gene:{EX['gene']}, cell:{EX['cell']}, "
@@ -413,7 +458,7 @@ TOOLS = {
     "schema": (t_schema, "Tables and columns of the SQLite claim store, for use with `sql`.", {}, []),
     "sql": (t_sql, "Read-only SQL (SQLite) over the claim store. Main tables: claim, claim_dataset (re-tests), "
             "claim_relation, consensus_statement, dataset, donor_group, source, signature, signature_gene, "
-            "claim_signature, background, question, vocab_*. Call `schema` for columns.",
+            "claim_signature, background, question, experiment, experiment_claim, vocab_*. Call `schema` for columns.",
             {"query": S_STR, "limit": S_INT}, ["query"]),
     "list_questions": (t_list_questions, "Questions asked of the atlas and their status and answers.",
                        {"status": {**S_STR, "description": "open, answered, analysed, needs_analysis, no_data"}}, []),

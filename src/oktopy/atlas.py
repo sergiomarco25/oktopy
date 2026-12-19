@@ -29,6 +29,9 @@ config/project.toml [atlas], all optional:
   extras                         "module:function(data, public)" returning tables a project adds (composition,
                                  programmes, regions, specificity, genetics, genes, pathways; see the template)
   out                            output path (default reports/atlas.html)
+  [atlas.donors]                 the donor metadata of the dataset pages and the Datasets page (oktopy.donors):
+                                 labels {column: label}, hide [columns never shown], table [columns of the
+                                 Datasets page's donor table; default the columns that at least two datasets report]
 The engine's page shows the biology sections only when a project's extras provide their tables.
 
 Optional inputs the page picks up when they exist (none: nothing added):
@@ -38,6 +41,8 @@ Optional inputs the page picks up when they exist (none: nothing added):
                                  genes, mean, frac, z, n_cells, gene_class, degs, annotation). [atlas] celltypes_dir
                                  or $<PREFIX>_CELLTYPES_DIR: read both from that folder instead of results/
   claims/untested_reasons.tsv    claim_id, category, reason: why a claim has no test, shown on its page
+The store's experiment tables (oktopy.experiments), when they hold records, add the "Experimental validation" filter
+to the Claims and dataset pages, cards on the claim pages and a section on the gene pages.
 """
 import argparse
 import html as _html
@@ -233,7 +238,8 @@ def data(db, public=False):
         public=bool(public), links={"question_form": question_form()} if public else {},
         kg=knowledge_graph(db, public), **species_split(), **synthesis_data(db), **groups_data(db),
         **umaps_data(s["datasets"]), **celltypes_data(s["datasets"]), **manuscripts_data(db, public),
-        **untested_data(db), **evidence_data(db), **section_data(db, public))
+        **untested_data(db), **evidence_data(db), **section_data(db, public),
+        **experiments_data(db), **donors_data(db))
 
 
 # 0.10 page sections, each in its own module with atlas_data(db, public) -> dict of tables for the page (or {} when the
@@ -341,6 +347,45 @@ def untested_data(db=None):
     t = pd.read_csv(f, sep="\t", dtype=str).fillna("")
     return {"untested": {r.claim_id: [r.category, r.reason] for r in t.itertuples()}}
 
+
+def donors_data(db):
+    """What each dataset reports about its donors (store table donor_meta, oktopy.donors), as
+    {"donors": {dataset: [[column, kind, {group: [summary, n, n_missing]}], ...]}, "donor_cfg": {labels, table}};
+    nothing when the store has no such table."""
+    con = sqlite3.connect(db)
+    have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    t = pd.read_sql("SELECT * FROM donor_meta", con) if "donor_meta" in have else pd.DataFrame()
+    con.close()
+    conf = ATLAS.get("donors", {})
+    hide = set(conf.get("hide", []))
+    t = t[~t.column.isin(hide) & t.kind.ne("many")] if len(t) else t
+    if not len(t):
+        return {}
+    out = {}
+    for (ds, col), g in t.groupby(["dataset", "column"], sort=False):
+        out.setdefault(ds, []).append([col, g.kind.iloc[0], {r.grp: [r.summary, int(r.n), int(r.n_missing)]
+                                                             for r in g.itertuples()}])
+    reported = t.drop_duplicates(["dataset", "column"]).column.value_counts()
+    table = [c for c in conf.get("table", []) if c not in hide] or [c for c in t.column.unique() if reported[c] >= 2]
+    return {"donors": out, "donor_cfg": {"labels": dict(conf.get("labels", {})), "table": table}}
+
+
+def experiments_data(db):
+    """The authors' orthogonal experiments (oktopy.experiments), each with the claims it checks, for the claim, gene
+    and claims pages; nothing when the store has none."""
+    con = sqlite3.connect(db)
+    have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if not {"experiment", "experiment_claim"} <= have:
+        con.close()
+        return {}
+    x = pd.read_sql("SELECT * FROM experiment", con)
+    links = pd.read_sql("SELECT * FROM experiment_claim", con)
+    con.close()
+    if not len(x):
+        return {}
+    by = links.groupby("experiment_id").claim_id.apply(list).to_dict()
+    x["claims"] = x.experiment_id.map(lambda i: by.get(i, []))
+    return {"experiments": recs(x.rename(columns={"experiment_id": "id"}))}
 
 def evidence_data(db):
     """The numbers behind each claim's rating for the claim page's evidence card (oktopy 0.8.0; store tables from

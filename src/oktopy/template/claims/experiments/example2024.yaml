@@ -1,0 +1,24 @@
+# One file per paper: claims/experiments/<paper_id>.yaml, the orthogonal experiments (in situ hybridisation,
+# immunostaining, RT-qPCR, ...) the authors ran to check their sequencing claims. Shown with the claims, never rated.
+# Format: claims/SCHEMA.md, config/schema.toml [experiment].
+- id: example2024-E01
+  paper: example2024
+  claims: [example2024-C01]
+  statement: Immunostaining showed more cells of type X in cases than in controls.
+  quote: the verbatim words of the paper, at most 40 of them
+  figure: Fig. 1c
+  figure_url: ''
+  assay: IHC
+  readout: protein
+  targets: [GENE1]
+  region: multiple
+  cell_type: All
+  comparison: case vs control
+  direction: up
+  n_case: 6
+  n_ref: 6
+  unit_of_analysis: donors
+  tissue_source: same_cohort
+  result: confirms
+  reported_stat: ''
+  notes: Example experiment from the template; replace it with real ones.

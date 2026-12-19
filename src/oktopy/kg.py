@@ -17,6 +17,7 @@ Node ids are "<type>:<key>":
   statement:<CSxx>          consensus statement
   background:<BG-...>       reference knowledge from other evidence types (claims/background.yaml)
   question:<id>             question asked of the atlas (claims/questions.yaml)
+  experiment:<id>           orthogonal experiment the authors ran to check a claim (claims/experiments/; not rated)
 
 Edges are directed (source, relation, target, attributes); traversal ignores direction.
 """
@@ -31,7 +32,8 @@ from oktopy import config as cfg  # noqa: E402
 
 DEFAULT_DB = cfg.STORE_DB
 
-NODE_TYPES = ["claim", "paper", "dataset", "cell", "region", "gene", "theme", "statement", "background", "question"]
+NODE_TYPES = ["claim", "paper", "dataset", "cell", "region", "gene", "theme", "statement", "background", "question",
+              "experiment"]
 RELATIONS = {  # relation: (source type, target type, meaning)
     "asserts": ("paper", "claim", "the paper (or this study) makes the claim"),
     "about_cell_type": ("claim", "cell", "the claim is about this cell type"),
@@ -53,6 +55,9 @@ RELATIONS = {  # relation: (source type, target type, meaning)
     "covers_region": ("dataset", "region", "the dataset sampled this region"),
     "cites": ("question", "claim", "the answer to the question cites the record"),
     "produced": ("question", "claim", "the question produced this finding"),
+    "reports": ("paper", "experiment", "the paper reports the experiment"),
+    "checks": ("experiment", "claim", "the experiment checks the claim (attribute result)"),
+    "measures_gene": ("experiment", "gene", "the experiment measured this gene's mRNA or protein"),
 }
 
 
@@ -419,6 +424,20 @@ def build(db=None):
                 g.edge(bid, rel, f"claim:{x}")
         for r in _json(b["regions"]):
             g.edge(bid, "concerns_region", region(region_label(r)))
+
+    have = {r["name"] for r in q("SELECT name FROM sqlite_master WHERE type='table'")}
+    if "experiment" in have:  # stores built before experiment records have no such table
+        claims_in = {n for n in g.nodes if n.startswith("claim:")}
+        for x in q("SELECT * FROM experiment"):
+            xid = g.node(f"experiment:{x['experiment_id']}", "experiment", x["statement"], assay=x["assay"],
+                         readout=x["readout"], result=x["result"], figure=x["figure"], paper=x["paper"])
+            g.edge(paper(x["paper"]), "reports", xid)
+            for t in _split(x["targets"]):
+                g.edge(xid, "measures_gene", g.node(f"gene:{t}", "gene", t))
+        for lk in q("SELECT e.experiment_id, e.claim_id, x.result FROM experiment_claim e "
+                    "JOIN experiment x ON x.experiment_id = e.experiment_id"):
+            if f"claim:{lk['claim_id']}" in claims_in:
+                g.edge(f"experiment:{lk['experiment_id']}", "checks", f"claim:{lk['claim_id']}", result=lk["result"])
 
     for qu in q("SELECT * FROM question"):
         qid = g.node(f"question:{qu['id']}", "question", qu["text"], status=qu["status"], answer=qu["answer"],

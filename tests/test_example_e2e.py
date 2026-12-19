@@ -57,6 +57,7 @@ def _smoke_atlas(page, tmp_path):
     smoke = Path(__file__).parent / "atlas_smoke.js"
     r = subprocess.run([node, str(smoke), str(page)], capture_output=True, text=True)
     assert r.returncode == 0 and r.stdout.startswith("ok"), r.stdout[-2000:] + r.stderr[-4000:]
+    assert "donors ok" in r.stdout, "the dataset pages show no donor metadata (oktopy.donors)"
     # every route in a real DOM (jsdom), with the UMAP controls checked, where jsdom can be found (NODE_PATH)
     if subprocess.run([node, "-e", "require.resolve('jsdom')"], capture_output=True).returncode == 0:
         h = Path(__file__).parent / "js" / "atlas_harness.cjs"
@@ -158,6 +159,30 @@ def test_worked_example_runs_and_rates_the_planted_claims(tmp_path):
     # certainty: two cohorts start at Moderate; never above High, the untested claim Very low
     cert = dict(con.execute("SELECT claim_id, certainty FROM claim WHERE origin = 'published'"))
     assert cert["jones2025-C04"] == "Very low" and {cert[c] for c in got} <= {"High", "Moderate", "Low", "Very low"}
+    # experiments are never rated: the same store and rating without the experiment files rate every claim the same
+    assert con.execute("SELECT count(*) FROM experiment").fetchone()[0] == 4
+    cols = [r[1] for r in con.execute("PRAGMA table_info(claim)")]
+    rated = [c for c in ("verdict", "certainty", "rating", "score", "est") if c in cols]
+    q = f"SELECT claim_id, {', '.join(rated)} FROM claim"
+    with_exp = {r[0]: r[1:] for r in con.execute(q)}
+    con.close()
+    aside = tmp_path / "experiments_aside"
+    shutil.move(str(out / "claims" / "experiments"), aside)
+    (out / "claims" / "experiments.yaml").unlink()
+    try:
+        for step in (["merge"], ["store"], ["rating"], ["store"]):
+            r = subprocess.run([sys.executable, "-m", "oktopy", *step], cwd=out, env=env, capture_output=True,
+                               text=True)
+            assert r.returncode == 0, (step, r.stdout[-2000:], r.stderr[-2000:])
+        c2 = sqlite3.connect(db)
+        assert c2.execute("SELECT count(*) FROM experiment").fetchone()[0] == 0
+        assert {r[0]: r[1:] for r in c2.execute(q)} == with_exp
+        c2.close()
+    finally:
+        shutil.move(str(aside), out / "claims" / "experiments")
+        for step in (["merge"], ["store"], ["rating"], ["store"]):
+            subprocess.run([sys.executable, "-m", "oktopy", *step], cwd=out, env=env, capture_output=True, text=True)
+    con = sqlite3.connect(db)
     # phase 7c perturbations on the example: the replay reproduces every perturbed row, and leave-one-donor-out runs
     import tomllib
     import pandas as pd
