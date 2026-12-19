@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PROTO = "2025-06-18"
-N_TOOLS = 12  # read-only tool set (add_question hidden)
+N_TOOLS = 13  # read-only tool set (add_question hidden)
 CLAIM = "smith2024-C02"  # a claim of the worked example
 
 

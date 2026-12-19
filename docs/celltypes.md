@@ -34,3 +34,33 @@ the confusion matrix with each class's agreement and the flagged labels), then t
 (classes x genes, genes grouped under the class they mark; the earlier dot plot behind a toggle). The embedding's
 controls (colour by class, authors' label, diagnosis, donor, sex; dot size, label size, plot size) are delegated event
 handlers checked by `tests/js/atlas_harness.cjs`. Reports in the earlier schema still render.
+
+## The authors' markers (`claims/markers/`, 0.13.0)
+
+A project can record the marker genes each paper says, in its text, that it used to identify its cell classes and
+subclasses (marker records, [concepts.md](concepts.md) section 1). The atlas then shows them in two places.
+
+On a dataset page, "Genes that mark each class" highlights them. A gene label of the heatmap or the dot plot is bold
+and green when a record linked to the dataset (its `datasets` field) names the gene for the class the gene's column is
+grouped under (`gene_class` of the report); its tooltip gives the record's label, paper and location. Below the
+heatmap, "Markers the authors used" lists each class record of the dataset's papers and, under it, the paper's
+subclass records, as `label: genes` with the location. Every gene there is bold, and a gene that is also among the
+class's top DEGs in this dataset (`degs` of the report) is bold and green. A switch ("Authors' markers: on / off")
+turns the highlighting off. A dataset with no linked record says that its source paper is not in the inventory.
+
+On a cell-type page, the card "Markers used to identify ..." comes before the published claims. It is left out when the
+class has no records.
+
+- Class markers: every gene of the class-level records, with the number of papers that name it, which papers and
+  datasets, by species. Above the list, the consensus: the genes named by at least half of the papers that annotate
+  the class, and by at least two of them (`oktopy.markers.class_summary`).
+- Subclasses, by paper: each paper's subclass records as `label (descriptor): genes`.
+- Subclasses compared across datasets: one heatmap whose rows and columns are the class's subclass records
+  (`dataset or paper: label`), coloured by the Jaccard of their gene sets. Only records of the same species are
+  compared. The store computes the pairs (`marker_subclass_similarity`); the page only draws them. A toggle orders the
+  records by dataset or by descriptor (the normalised descriptive name, e.g. all subclasses a paper calls by one
+  descriptor together). A select picks one subclass and lists the closest subclasses of other datasets and papers with
+  their shared genes.
+
+A subclass label in one paper is never assumed to be the same population as the same label in another paper: records
+are compared only through their genes. Marker records are shown, never rated.

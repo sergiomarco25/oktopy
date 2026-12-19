@@ -50,7 +50,8 @@ questions.
 
 How to use:
 - Start with `overview`; find records with `search` or `search_claims`; read one with `get_claim`, `get_statement`, \
-`get_dataset` or `gene`; explore links with `neighbours` and `connect` (knowledge graph); anything else with `sql`.
+`get_dataset` or `gene`; the marker genes papers used for a cell type with `get_markers`; explore links with \
+`neighbours` and `connect` (knowledge graph); anything else with `sql`.
 - Cite claim ids and statement ids for every statement you make from the store.
 - Report the certainty with the verdict; 'Untested' means no dataset could test it, not that it is false.
 - If the store cannot answer a question, say so; `add_question` logs it for a new analysis.
@@ -186,10 +187,90 @@ def t_search(query, types=None, limit=20):
     return dict(n_hits=len(hits), results=[_node_brief(n) for _, n in hits[:limit]])
 
 
+def _has_experiments():
+    return bool(S.rows("SELECT name FROM sqlite_master WHERE type='table' AND name='experiment_claim'"))
+
+
+def _experiments_of(claim_id):
+    if not _has_experiments():
+        return []
+    return [_clean(x) for x in S.rows("SELECT x.* FROM experiment x JOIN experiment_claim e ON "
+                                      "e.experiment_id = x.experiment_id WHERE e.claim_id = ? ORDER BY "
+                                      "x.experiment_id", (claim_id,))]
+
+
+def _has_markers():
+    return bool(S.rows("SELECT name FROM sqlite_master WHERE type='table' AND name='marker'"))
+
+
+def _marker_rows(where="1", args=()):
+    rows = S.rows(f"SELECT * FROM marker WHERE {where} ORDER BY paper, marker_id", args)
+    for r in rows:
+        r["genes"] = [g for g in str(r.get("genes") or "").split(";") if g]
+        r["datasets"] = [d for d in str(r.get("datasets") or "").split(";") if d]
+    return rows
+
+
+def t_get_markers(cell_type, paper=None, level=None):
+    """The marker records of a cell class (by harmonised class or a paper's label), with the genes each paper used,
+    the class-level genes across papers and their consensus, and the closest subclasses of other papers."""
+    from oktopy import markers
+    if not _has_markers():
+        return dict(cell_type=cell_type, records=[], note="This store has no marker records.")
+    want = str(cell_type or "").strip().lower()
+    classes = [r["class"] for r in S.rows("SELECT DISTINCT class FROM marker")]
+    cls = next((c for c in classes if c.lower() == want), None)
+    if cls is None:
+        hit = S.rows("SELECT DISTINCT class FROM marker WHERE lower(label) = ? OR lower(data_label) = ?", (want, want))
+        cls = hit[0]["class"] if len(hit) == 1 else None
+    if cls is None:
+        raise ToolError(f"No marker records for {cell_type!r}; classes with records: {', '.join(sorted(classes))}.")
+    where, args = ["class = ?"], [cls]
+    if paper:
+        where.append("paper = ?")
+        args.append(paper)
+    if level:
+        if level not in ("class", "subclass"):
+            raise ToolError("level must be class or subclass")
+        where.append("level = ?")
+        args.append(level)
+    recs = _marker_rows(" AND ".join(where), tuple(args))
+    summ = markers.class_summary(S.rows("SELECT * FROM marker WHERE class = ?", (cls,))).get(cls, {})
+    sims = S.rows("SELECT * FROM marker_subclass_similarity WHERE class = ? AND n_shared > 0 ORDER BY jaccard DESC",
+                  (cls,))
+    paper_of = {r["marker_id"]: r["paper"] for r in S.rows("SELECT marker_id, paper FROM marker WHERE class = ?",
+                                                             (cls,))}
+    other = [_clean(x) for x in sims if paper_of.get(x["marker_a"]) != paper_of.get(x["marker_b"])]
+    return dict(cell_type=cls, n_records=len(recs), records=[_clean(r) for r in recs],
+                class_markers={sp: dict(n_papers=v["n_papers"], consensus=v["consensus"],
+                                        genes=[dict(gene=g, n_papers=n, papers=ps) for g, n, ps, _ in v["genes"]])
+                               for sp, v in summ.items()},
+                similar_subclasses=other[:40],
+                note="Marker genes as each paper's text states them; shown, never rated. Subclass labels of different "
+                     "papers are different populations unless their genes say otherwise.")
+
+
+def _bool(v):
+    return v if isinstance(v, bool) or v is None else str(v).strip().lower() in ("1", "true", "yes")
+
+
 def t_search_claims(query="", cell_type=None, region=None, gene=None, paper=None, verdict=None, origin=None,
-                    theme=None, limit=25):
+                    theme=None, has_experiment=None, assay=None, limit=25):
     limit = _int(limit, 25, 1, MAX_ROWS)
     where, args = [], []
+    has_experiment = _bool(has_experiment)
+    if assay and has_experiment is None:
+        has_experiment = True
+    if has_experiment is not None or assay:
+        if not _has_experiments():
+            if has_experiment:
+                return dict(n_matches=0, claims=[], note="This store has no experiment records.")
+        else:
+            sub = ("SELECT e.claim_id FROM experiment_claim e JOIN experiment x ON x.experiment_id = e.experiment_id"
+                   + (" WHERE x.assay = ?" if assay else ""))
+            where.append(f"claim_id {'IN' if has_experiment else 'NOT IN'} ({sub})")
+            if assay:
+                args.append(assay)
     for col, val in (("cell_types", cell_type), ("regions", region), ("genes", gene), ("themes", theme)):
         if val:
             where.append(f"(';' || REPLACE({col}, '; ', ';') || ';') LIKE ?")
@@ -231,7 +312,8 @@ def t_get_claim(claim_id):
     disc = S.rows("SELECT finding, evidence, found_by FROM source_discrepancy WHERE claim_id = ?", (claim_id,))
     return dict(claim=c, tests=[_clean(t) for t in tests],
                 not_testable_in=[f"{u['dataset']}: {u['note']}" if u["note"] else u["dataset"] for u in untestable],
-                relations=rel, reference_knowledge=bg, source_discrepancies=disc)
+                relations=rel, reference_knowledge=bg, source_discrepancies=disc,
+                experiments=_experiments_of(claim_id))
 
 
 def t_get_dataset(dataset):
@@ -277,8 +359,23 @@ def t_gene(symbol, include_signatures=True, limit=40):
                      "JOIN claim_signature cs ON cs.signature_id = sg.signature_id WHERE sg.gene = ? "
                      "ORDER BY sg.rank LIMIT ?", (sym, limit))
         out["claims_whose_signature_contains_gene"] = [_clean(x) for x in sig]
-    if not named and not out.get("claims_whose_signature_contains_gene"):
-        out["note"] = "Gene not named by any claim nor in any claim signature."
+    if _has_experiments():
+        exps = S.rows("SELECT x.experiment_id, x.assay, x.readout, x.targets, x.counterstain, x.result, x.figure, "
+                      "x.statement, group_concat(e.claim_id, ';') claims FROM experiment x LEFT JOIN experiment_claim e "
+                      "ON e.experiment_id = x.experiment_id WHERE (';' || UPPER(x.targets) || ';') LIKE ? "
+                      "OR (';' || UPPER(x.counterstain) || ';') LIKE ? GROUP BY x.experiment_id",
+                      (f"%;{sym};%", f"%;{sym};%"))
+        if exps:
+            out["experiments_measuring_gene"] = [_clean(x) for x in exps]
+    if _has_markers():
+        mk = S.rows("SELECT m.marker_id, m.paper, m.level, m.label, m.class, m.species, m.datasets, g.position, "
+                    "m.location FROM marker_gene g JOIN marker m ON m.marker_id = g.marker_id WHERE UPPER(g.gene) = ? "
+                    "ORDER BY m.class, m.paper, m.marker_id", (sym,))
+        if mk:
+            out["marker_records_naming_gene"] = [_clean(x) for x in mk]
+    if not named and not out.get("claims_whose_signature_contains_gene") and not out.get("experiments_measuring_gene") \
+            and not out.get("marker_records_naming_gene"):
+        out["note"] = "Gene not named by any claim, claim signature, experiment or marker record."
     return out
 
 
@@ -385,11 +482,17 @@ TOOLS = {
                        "paper": {**S_STR, "description": f"paper id, e.g. {EX['paper']}; this-study for findings"},
                        "verdict": {**S_STR, "description": "Supported, Likely supported, Partly supported, Inconclusive, No effect, Likely not, "
                                    "Contradicted, Untested"},
-                       "origin": {**S_STR, "description": "published or finding"}, "theme": S_STR, "limit": S_INT},
+                       "origin": {**S_STR, "description": "published or finding"}, "theme": S_STR,
+                       "has_experiment": {"type": "boolean", "description": "true: only claims the authors checked "
+                                          "with an orthogonal experiment (in situ, immunostaining, RT-qPCR, ...); "
+                                          "false: only claims without one"},
+                       "assay": {**S_STR, "description": "only claims with an experiment of this assay, e.g. "
+                                 "RNAscope, IHC, RT-qPCR"}, "limit": S_INT},
                       []),
     "get_claim": (t_get_claim, "Everything about one claim: statement, quote and location in the paper, full context "
                   "(organism, region, cell type, contrast, cohort), rating with reasons, per-dataset re-test results, "
-                  "relations, reference knowledge and known source discrepancies.",
+                  "relations, reference knowledge, known source discrepancies and the authors' orthogonal experiments that "
+                  "checked it (shown, never rated).",
                   {"claim_id": {**S_STR, "description": f"e.g. {EX['claim']} or {EX['finding']}"}}, ["claim_id"]),
     "get_statement": (t_get_statement, "A consensus statement with its verdict, the claims that support or oppose it "
                       "(with their ratings) and the reference knowledge behind it.",
@@ -398,8 +501,16 @@ TOOLS = {
     "get_dataset": (t_get_dataset, "One dataset/cohort: assay, regions, donors by disease, ancestry, brain banks, "
                     "staging, sampling, the claims made from it and the outcomes of tests run in it.",
                     {"dataset": S_STR}, ["dataset"]),
-    "gene": (t_gene, "Claims that name a gene, and claims whose published signature contains it (with rank).",
+    "gene": (t_gene, "Claims that name a gene, claims whose published signature contains it (with rank), the "
+             "authors' experiments that measured it and the marker records that name it.",
              {"symbol": S_STR, "include_signatures": {"type": "boolean"}, "limit": S_INT}, ["symbol"]),
+    "get_markers": (t_get_markers, "The marker genes papers used, in their text, to identify a cell class and its "
+                    "subclasses: each record (paper, datasets, label, genes, quote, location), the class-level genes "
+                    "across papers with their consensus, and the most similar subclasses of other papers (Jaccard of "
+                    "gene sets). Shown, never rated.",
+                    {"cell_type": {**S_STR, "description": f"harmonised class, e.g. {EX['cell']}, or a paper's label"},
+                     "paper": {**S_STR, "description": "only this paper's records"},
+                     "level": {**S_STR, "description": "class or subclass"}}, ["cell_type"]),
     "neighbours": (t_neighbours, "Knowledge-graph neighbourhood of a node (1-3 hops), optionally restricted to "
                    f"relation or node types. Node by id (claim:{EX['claim']}, gene:{EX['gene']}, cell:{EX['cell']}, "
                    f"region:{EX['region']}, statement:{EX['statement']}, dataset:{EX['dataset']}, "
@@ -413,7 +524,8 @@ TOOLS = {
     "schema": (t_schema, "Tables and columns of the SQLite claim store, for use with `sql`.", {}, []),
     "sql": (t_sql, "Read-only SQL (SQLite) over the claim store. Main tables: claim, claim_dataset (re-tests), "
             "claim_relation, consensus_statement, dataset, donor_group, source, signature, signature_gene, "
-            "claim_signature, background, question, vocab_*. Call `schema` for columns.",
+            "claim_signature, background, question, experiment, experiment_claim, marker, marker_gene, "
+            "marker_subclass_similarity, vocab_*. Call `schema` for columns.",
             {"query": S_STR, "limit": S_INT}, ["query"]),
     "list_questions": (t_list_questions, "Questions asked of the atlas and their status and answers.",
                        {"status": {**S_STR, "description": "open, answered, analysed, needs_analysis, no_data"}}, []),

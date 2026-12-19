@@ -1,0 +1,70 @@
+# Marker records of a fictitious paper (Smith et al. 2024) for the oktopy worked example: the genes its text says it
+# used to identify each cell class and subclass. Format: claims/SCHEMA.md. Shown in the atlas, never rated.
+- id: smith2024-M01
+  paper: smith2024
+  datasets: [smith2024]
+  level: class
+  label: epithelial cells
+  data_label: Epi
+  class: Epithelial
+  genes: [EPCAM, KRT8, CDH1]
+  quote: nuclei were assigned to epithelial cells (EPCAM, KRT8, CDH1), immune cells (PTPRC, CD74)
+  location: Results, first section, para. 1
+  species: human
+- id: smith2024-M02
+  paper: smith2024
+  datasets: [smith2024]
+  level: class
+  label: immune cells
+  data_label: Imm
+  class: Immune
+  genes: [PTPRC, CD74]
+  quote: nuclei were assigned to epithelial cells (EPCAM, KRT8, CDH1), immune cells (PTPRC, CD74)
+  location: Results, first section, para. 1
+  species: human
+- id: smith2024-M03
+  paper: smith2024
+  datasets: [smith2024]
+  level: class
+  label: fibroblasts
+  data_label: Fib
+  class: Fibroblast
+  genes: [COL1A1, DCN, LUM]
+  quote: fibroblasts (COL1A1, DCN, LUM) and endothelial cells (PECAM1, VWF)
+  location: Results, first section, para. 1
+  species: human
+- id: smith2024-M04
+  paper: smith2024
+  datasets: [smith2024]
+  level: class
+  label: endothelial cells
+  data_label: Endo
+  class: Endothelial
+  genes: [PECAM1, VWF]
+  quote: fibroblasts (COL1A1, DCN, LUM) and endothelial cells (PECAM1, VWF)
+  location: Results, first section, para. 1
+  species: human
+- id: smith2024-M05
+  paper: smith2024
+  datasets: [smith2024]
+  level: subclass
+  label: Imm1
+  class: Immune
+  parent: immune cells
+  descriptor: interferon-responsive
+  genes: [IFI6, ISG15, MX1]
+  quote: Subclustering split immune cells into an interferon-responsive population, Imm1 (IFI6, ISG15, MX1)
+  location: Results, section 3, para. 1
+  species: human
+- id: smith2024-M06
+  paper: smith2024
+  datasets: [smith2024]
+  level: subclass
+  label: Imm2
+  class: Immune
+  parent: immune cells
+  descriptor: resting
+  genes: [CD74, LYZ]
+  quote: and a resting population, Imm2 (CD74, LYZ)
+  location: Results, section 3, para. 1
+  species: human

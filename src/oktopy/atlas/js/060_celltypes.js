@@ -2,7 +2,20 @@
 // Reads the 0.10 schema (z, degs, annotation.kind/confusion/labels/flagged) and the earlier one (classes, genes, mean,
 // frac, n_cells, gene_class, annotation.mapping/marker_check), so reports written by a project's own script still render.
 const CT = D.celltypes || {};
-const ctState = {view: "heatmap"};  // genes section: heatmap | dots
+const ctState = {view: "heatmap", lit: true};  // genes section: heatmap | dots; lit: the authors' markers highlighted
+// the authors' marker records (oktopy.markers): records by id, ids by dataset and by class
+const MK = D.markers || null;
+const mkPaper = p => MK?.papers?.[p] || (P[p] ? `${P[p].first_author || p} ${P[p].year ? Math.round(P[p].year) : ""}`.trim() : p);
+const mkOfDs = id => MK ? (MK.by_dataset[id] || []).map(k => ({id: k, ...MK.records[k]})) : [];
+// {gene + NUL + class: [records]} for the records linked to a dataset: the authors' markers of each class
+function mkPairs(id) { const o = {}; mkOfDs(id).forEach(r => r.genes.forEach(g => (o[g + "\u0000" + r.cls] ??= []).push(r))); return o; }
+// a gene label of the heatmap or dot plot: bold green when the switch is on and a record of this dataset names the gene
+// for the class its column is grouped under (gene_class)
+function ctGeneLabel(t, g, lit, x, y, fs) {
+  const hit = lit[g + "\u0000" + (t.gene_class?.[g] ?? "")];
+  const tipText = hit ? hit.map(r => `authors' marker of ${esc(r.data_label || r.label)} (${esc(mkPaper(r.paper))}, ${esc(r.location)})`).join("<br>") : "";
+  return `<text x="${x}" y="${y}" transform="rotate(-60 ${x} ${y})" font-size="${fs}" font-style="italic"${hit ? ` class="mkhit" font-weight="700" fill="var(--good)" data-tip="<b>${esc(g)}</b><br>${tipText}"` : ` fill="var(--ink2)"`}>${esc(g)}</text>`;
+}
 const ctPct = v => v == null ? "–" : Math.round(100 * v) + "%";
 function ctKind(t) {
   const a = t.annotation || {};
@@ -33,8 +46,8 @@ function ctHeatmap(id) {
   let j0 = 0;
   t.genes.forEach((g, j) => { const c = t.gene_class?.[g], nx = t.gene_class?.[t.genes[j + 1]];
     if (nx !== c || j === ng - 1) { s += `<rect x="${lw + j0 * cw + .5}" y="${th - 5}" width="${(j - j0 + 1) * cw - 1}" height="4" fill="${cellCol(c)}" data-tip="${esc(c || "")}"/>`; j0 = j + 1; } });
-  t.genes.forEach((g, j) => { const x = lw + j * cw + cw / 2 + 3;
-    s += `<text x="${x}" y="${th - 9}" transform="rotate(-60 ${x} ${th - 9})" font-size="${fs}" font-style="italic" fill="var(--ink2)">${esc(g)}</text>`; });
+  const lit = ctState.lit ? mkPairs(id) : {};
+  t.genes.forEach((g, j) => { s += ctGeneLabel(t, g, lit, lw + j * cw + cw / 2 + 3, th - 9, fs); });
   t.classes.forEach((c, i) => { const y = th + i * rh;
     s += `<g transform="translate(2 ${y + 1.5})">${glyph(c, 15)}</g><text x="21" y="${y + rh / 2 + 4}" font-size="12" fill="var(--ink)">${esc(c)}</text><text x="${lw - 6}" y="${y + rh / 2 + 4}" font-size="10" text-anchor="end" fill="var(--muted)">${(t.n_cells?.[c] ?? "").toLocaleString()}</text>`;
     t.genes.forEach((g, j) => { const x = lw + j * cw, own = t.gene_class?.[g] === c, d = deg[g];
@@ -48,10 +61,9 @@ function ctHeatmap(id) {
 function dotplot(ds) {
   const t = CT[ds]; if (!t || !t.genes?.length) return "";
   const cw = 19, rh = 21, lw = 190, th = 74, W = lw + t.genes.length * cw + 10, H = th + t.classes.length * rh + 8;
-  const gmax = t.genes.map((g, j) => Math.max(1e-9, ...t.classes.map((c, i) => t.mean[i][j])));
+  const gmax = t.genes.map((g, j) => Math.max(1e-9, ...t.classes.map((c, i) => t.mean[i][j]))), lit = ctState.lit ? mkPairs(ds) : {};
   let s = `<svg class="dotplot" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Genes by cell class">`;
-  t.genes.forEach((g, j) => { const x = lw + j * cw + cw / 2;
-    s += `<text x="${x}" y="${th - 6}" transform="rotate(-60 ${x} ${th - 6})" font-size="11" font-style="italic" fill="var(--ink2)">${esc(g)}</text>`; });
+  t.genes.forEach((g, j) => { s += ctGeneLabel(t, g, lit, lw + j * cw + cw / 2, th - 6, 11); });
   t.classes.forEach((c, i) => { const y = th + i * rh + rh / 2;
     s += `<g transform="translate(4 ${y - 8})">${glyph(c, 16)}</g><text x="24" y="${y + 4}" font-size="12" fill="var(--ink)">${esc(c)}</text><text x="${lw - 8}" y="${y + 4}" font-size="10.5" text-anchor="end" fill="var(--muted)">${(t.n_cells?.[c] ?? "").toLocaleString()}</text>`;
     t.genes.forEach((g, j) => { const x = lw + j * cw + cw / 2, f = t.frac[i][j], r = Math.sqrt(Math.max(0, f)) * 8.5;
@@ -128,18 +140,38 @@ function ctAnnotationSection(id) {
   const table = !a.confusion && (a.mapping || []).length ? `<details><summary class="sub" style="cursor:pointer">The labels and the class each was given (${a.mapping.length})</summary><table class="cttab"><thead><tr><th>Label</th><th>Class</th><th class="num">Cells</th></tr></thead><tbody>${a.mapping.map(([l, c, n]) => `<tr><td>${esc(l)}</td><td>${glyph(c, 12)} ${esc(c)}</td><td class="num">${(+n).toLocaleString()}</td></tr>`).join("")}</tbody></table></details>` : "";
   return `<section class="card ctsec"><h2>How the cells were annotated</h2>${ctStrip(id)}${flow}${check}${table}</section>`;
 }
-// the genes that mark each class: DEG heatmap (default) or the dot plot
+// the markers the authors of the dataset's source paper(s) used: each class record, then its subclass records, as
+// "label: genes" with the location. Every gene bold, bold green when it is also a top DEG of that class here.
+function ctMarkerList(id) {
+  if (!MK) return "";
+  const recs = mkOfDs(id);
+  if (!recs.length) return `<div class="mklist"><h3>Markers the authors used</h3><p class="sub mknone">No marker records: the dataset's source paper is not in the inventory.</p></div>`;
+  const t = CT[id] || {}, deg = {}; Object.entries(t.degs || {}).forEach(([c, l]) => deg[c] = new Set(l.map(r => r[0])));
+  const order = [...(t.classes || [])], ci = c => (order.indexOf(c) + 1) || 999;
+  const gene = (g, c) => !ctState.lit ? `<span class="mkg">${esc(g)}</span>` : deg[c]?.has(g) ? `<b class="mkg mkdeg" data-tip="<b>${esc(g)}</b>: also a top gene of ${esc(c)} in this dataset">${esc(g)}</b>` : `<b class="mkg">${esc(g)}</b>`;
+  const row = (r, sub) => `<div class="mkrec${sub ? " mksub" : ""}" data-mk="${esc(r.id)}"><span class="mklab">${esc(r.label)}${r.data_label && r.data_label !== r.label ? ` <span class="sub">(in the data: ${esc(r.data_label)})</span>` : ""}${r.descriptor ? ` <span class="sub">(${esc(r.descriptor)})</span>` : ""}</span>: ${r.genes.map(g => gene(g, r.cls)).join(", ")} <span class="mkloc">${esc(mkPaper(r.paper))}, ${esc(r.location)}</span></div>`;
+  const cls = recs.filter(r => r.level === "class").sort((a, b) => ci(a.cls) - ci(b.cls) || a.id.localeCompare(b.id));
+  const subs = recs.filter(r => r.level !== "class"), used = new Set();
+  let h = "";
+  cls.forEach(c => { h += row(c, false); subs.filter(s => !used.has(s.id) && s.paper === c.paper && s.cls === c.cls && (!s.parent || s.parent === c.label || cls.filter(x => x.paper === s.paper && x.cls === s.cls).length === 1)).forEach(s => { used.add(s.id); h += row(s, true); }); });
+  subs.filter(s => !used.has(s.id)).sort((a, b) => ci(a.cls) - ci(b.cls) || a.id.localeCompare(b.id)).forEach(s => h += row(s, true));
+  return `<div class="mklist"><h3>Markers the authors used</h3><p class="sub">As the source paper's text names them (Results and Methods). ${ctState.lit ? "Every gene is bold; <b class=\"mkg mkdeg\">green</b> genes are also among that class's top genes in this dataset." : "Highlighting is off."}</p>${h}</div>`;
+}
+// the genes that mark each class: DEG heatmap (default) or the dot plot, then the authors' markers
 function ctGenesSection(id) {
   const t = CT[id]; if (!t || !t.genes?.length) return "";
   const v = ctState.view, tog = [["heatmap", "heatmap"], ["dots", "dot plot"]].map(([k, x]) => `<button data-ctview="${k}" class="${k === v ? "on" : ""}">${x}</button>`).join("");
+  const lit = MK ? `<span class="ctseglab">Authors' markers:</span>${[["on", true], ["off", false]].map(([k, on]) => `<button data-ctlit="${k}" class="${on === ctState.lit ? "on" : ""}">${k}</button>`).join("")}` : "";
   const how = t.deg_method ? `Top genes of each class: ${esc(t.deg_method)}.` : "Genes of each class (from the project's own report).";
-  return `<section class="card ctgenes" data-ds="${esc(id)}"><div class="sechead"><div><h2>Genes that mark each class</h2><p>${how} Read across a row: red cells are genes higher in that class than in the others.</p></div><div class="ctseg">${tog}</div></div>
-    ${v === "dots" ? dotplot(id) : ctHeatmap(id)}</section>`;
+  const mkNote = MK && ctState.lit ? ` Bold green gene names: markers the authors used for the class the gene is grouped under.` : "";
+  return `<section class="card ctgenes" data-ds="${esc(id)}"><div class="sechead"><div><h2>Genes that mark each class</h2><p>${how} Read across a row: red cells are genes higher in that class than in the others.${mkNote}</p></div><div class="ctseg">${tog}${lit ? `<span class="ctsegsep"></span>${lit}` : ""}</div></div>
+    ${v === "dots" ? dotplot(id) : ctHeatmap(id)}${ctMarkerList(id)}</section>`;
 }
 // called by the dataset page (pages.dataset): the annotation account, then the genes section
 function annotationSection(id) { return CT[id] ? ctAnnotationSection(id) + ctGenesSection(id) : ""; }
-document.addEventListener("click", e => { const b = e.target.closest?.("[data-ctview]"); if (!b) return;
-  ctState.view = b.dataset.ctview; const sec = b.closest("section.ctgenes"); if (!sec) return;
+document.addEventListener("click", e => { const b = e.target.closest?.("[data-ctview],[data-ctlit]"); if (!b) return;
+  if (b.dataset.ctview) ctState.view = b.dataset.ctview; else ctState.lit = b.dataset.ctlit === "on";
+  const sec = b.closest("section.ctgenes"); if (!sec) return;
   const w = document.createElement("div"); w.innerHTML = ctGenesSection(sec.dataset.ds); sec.replaceWith(w.firstElementChild); });
 // human claims tested in an animal dataset (and the reverse): context, outside the rating
 function speciesSection(id) {

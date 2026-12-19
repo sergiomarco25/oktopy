@@ -3,7 +3,8 @@ let current = "";
 function rerender() { route(true); }
 function route(keepScroll) {
   const raw = location.hash.slice(1) || "home";
-  const [path, qs] = raw.split("?"); const parts = path.split("/").map(decodeURIComponent);
+  const [path, qs] = raw.split("?"); let parts = path.split("/").map(decodeURIComponent);
+  if (parts[0] === "claim" && !C[parts[1]] && EXP_FORMER[parts[1]]) { const x = EXP_FORMER[parts[1]]; parts = ["claim", x.claims[0], x.id]; }
   const params = qs ? Object.fromEntries(new URLSearchParams(qs)) : null;
   const view = parts[0], nav = {reference: "overview", cell: "cells", programme: "programmes", region: "regions", statement: "consensus", claim: "claims", dataset: "datasets", gene: "genes", graph3d: "graph", paper: "papers"}[view] || view;
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.v === nav));
@@ -12,10 +13,13 @@ function route(keepScroll) {
   $("#main").innerHTML = view === "overview" ? pages.overview() : view === "summary" ? pages.summary() : view === "home" ? pages.home() : fn(parts[1] ?? params, parts[2]);
   drawUmaps();
   if (view === "claims") bindClaims();
+  if (view === "dataset") bindFilterBar(dcf, {p: "dcf"}, drawDsClaims);
+  const toExp = view === "claim" && parts[2] && document.getElementById("exp-" + parts[2]);
   if (view === "paper" && parts[2]) setTimeout(() => msFocus(parts[2], true), 80);
   if (view === "ask") startQlog();
   if (view === "graph3d") show3d(parts[1]); else hide3d();
   if (keepScroll === true) window.scrollTo(0, y);
+  else if (toExp) setTimeout(() => document.getElementById("exp-" + parts[2])?.scrollIntoView?.({behavior: "smooth", block: "start"}), 60);
   else if ((view === "overview" || view === "summary") && parts[1]) document.getElementById(parts[1])?.scrollIntoView?.({behavior: "smooth"});
   else window.scrollTo(0, 0);
   current = raw;

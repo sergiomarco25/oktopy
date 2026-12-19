@@ -1,5 +1,85 @@
 # Changelog
 
+## 0.13.0 (unreleased): the authors' cell-type markers
+
+Marker records: the marker genes each paper says, in its text, that it used to identify its cell classes and
+subclasses, stored as records, shown in the atlas and never rated. No verdict, certainty or score changes: the rating
+does not read the new tables, and a test rates the worked example with and without its marker records and finds every
+rating equal. A project without `claims/markers/` gets three empty tables and is otherwise built and rated exactly as
+by 0.12.0.
+
+- Records: `claims/markers/<paper_id>.yaml`, ids `<paper_id>-M<nn>`; fields in `claims/SCHEMA.md` and
+  `config/schema.toml [markers]` (levels, species, the descriptor vocabulary `claims/vocab/subclass_descriptors.tsv`,
+  required fields; every key has a default). `oktopy schema` writes `claims/schema/marker.schema.json`; `oktopy merge`
+  checks the records and writes `claims/markers.yaml`, with problems in `claims/validation.tsv`: schema, id order and
+  duplicates, a paper of the inventory, a class of `config/harmonise.toml cell_classes`, dataset ids of the project, no
+  gene alias (`claims/vocab/target_aliases.tsv`), a parent for each subclass, descriptors of the vocabulary.
+- `oktopy markers check | fetch | quotes`: the rules; PMC full texts by NCBI efetch into `raw/fulltext/` (outside
+  git); every quote found verbatim in its paper's full text.
+- Store: tables `marker`, `marker_gene` and `marker_subclass_similarity` (pairs of subclass records of the same class
+  and species with the Jaccard of their gene sets, `n_shared` and the shared genes), in SQLite and as
+  `claims/store/*.tsv`. Public releases drop the records of private papers and take private datasets out of each
+  record's `datasets`.
+- MCP: `get_markers(cell_type, paper, level)`, read-only; `gene` lists the marker records that name the symbol.
+- Atlas, dataset pages: in "Genes that mark each class" the authors' markers are bold and green in the heatmap and the
+  dot plot (a gene a record of the dataset names for the class its column is grouped under), with a switch
+  "Authors' markers: on / off"; below, "Markers the authors used" lists each class and subclass record, every gene
+  bold, bold green when it is also a top DEG of that class in the dataset. A dataset without records says so.
+- Atlas, cell-type pages: a card "Markers used to identify ..." with the class markers across papers and their
+  consensus (named by at least half of the papers that annotate the class, and by at least 2), each paper's
+  subclasses, and a heatmap of the class's subclass records across datasets (Jaccard), ordered by dataset or by
+  descriptor, with a select that lists a subclass's closest subclasses in other datasets.
+- The claim-replication skill extracts markers with the claims (`references/extraction.md` section 10), including
+  for datasets' source papers that have no claims. The project test template checks the records
+  (`test_markers_follow_the_rules`) and no longer reads `claims/markers.yaml` as a claim file.
+- The worked example has eleven marker records of its two papers.
+- Fixed: `oktopy store` reads the `pmid` column of `inventory/papers.tsv` as text. A row without a PMID, such as a
+  preprint added as a marker-only source, made every PMID a float, shown as "31042697.0" on the papers page.
+
+## 0.12.0 (unreleased): experiment records and donor metadata
+
+Experiments: the orthogonal wet-lab experiments (in situ hybridisation, immunostaining, RT-qPCR, western blot, cell
+or animal models) that a paper's authors ran to check its sequencing claims, stored as records linked to those
+claims, shown in the atlas and never rated. No verdict, certainty or score changes: the rating does not read the new
+tables, and a test rates the worked example with and without its experiments and finds every rating equal. A
+project without experiment files is built and rated exactly as by 0.11.0.
+
+- Records: `claims/experiments/<paper_id>.yaml`, ids `<paper_id>-E<nn>`, linked to claims of the same paper
+  (`claims`); fields, vocabularies and rules in `claims/SCHEMA.md` and `config/schema.toml [experiment]` (template
+  defaults; `claim_modalities` lists the modalities only experiments may have). `oktopy schema` writes
+  `claims/schema/experiment.schema.json`; `oktopy merge` checks the records and writes `claims/experiments.yaml`.
+  Protein and antibody names map to gene symbols in `claims/vocab/target_aliases.tsv`.
+- Checks (`oktopy.experiments.check`, run by `oktopy merge`, the project tests and the engine tests): schema and id
+  order; links to existing sequencing claims of the same paper; no experiment stored also as a claim (modality,
+  former claim id, quote, same panel, targets and comparison); a `confirms` or `direction_only` record agrees with
+  its claim in direction and contrast (another grouping only with a "Comparison differs:" note), `contradicts` is
+  opposite, `no_contrast` links no two-group directional claim; targets are gene symbols. A record whose comparison
+  is the claim's own text needs no contrast rule. A claim that rests only on an experiment modality may stay a claim
+  when its new optional field `kept_as_claim` says why and a record documents its experiment.
+- Store: tables `experiment` and `experiment_claim` (SQLite, and `claims/store/experiment.tsv`,
+  `experiment_claim.tsv`). Knowledge graph: node type `experiment`, edges `checks`, `measures_gene`, `reports`.
+  MCP: `get_claim` returns the claim's experiments, `search_claims` takes `has_experiment` and `assay`, `gene`
+  lists the experiments that measured the gene.
+- Release diff: a claim id that an experiment replaced (`former_claim_id`) is reported as "moved to experiment
+  <id>", not as removed.
+- Atlas: the Claims page filter "With / Without experimental validation" with an assay filter; one filter bar
+  shared by the Claims page and the dataset pages' "Claims drawn from this dataset" (each page keeps its own
+  filters; the dataset page has no source-dataset select); a ◆ marker on validated claims; cards on the claim page
+  (assay, targets, donors per group, unit of analysis with a warning when unclear or at most 4 donors per group,
+  tissue, result, statistic, a link to the figure, quote, notes); a section on the gene pages; `#claim/<former id>`
+  opens the claim at its experiment; search and "Ask" include the records.
+- Donor metadata (`oktopy.donors`, store table `donor_meta`): what each dataset reports about its donors, for all
+  donors and per diagnosis group, from the donor-level `obs` columns and the `donor_extras` of
+  `config/harmonise.toml` (read from each harmonised file's cell obs). Counts per value for categories, stages and
+  scores, otherwise median and range; aggregates only. The atlas shows a "Donors: what this dataset reports" panel on
+  each dataset page and a donor table on the Datasets page (`[atlas.donors]` labels, hide, table). Not read by the
+  rating.
+- Public release: experiment records of private papers are removed with the papers' claims.
+- Worked example: four experiments (one confirms, one contradicts, one not significant, one converted from a
+  former imaging claim). Skill: how to extract experiments (`references/extraction.md` section 9).
+- Tests: the check for repeated top-level names in the page script skips regex literals inside template expressions
+  (`.replace(/"/g, ...)` in the glossary helper opened a string there, so the scan lost count of the names).
+
 ## 0.11.0 (2026-12-17)
 
 - **The drug-candidate score stops saturating** (`oktopy repurpose`). An item of a disease-vs-control expression

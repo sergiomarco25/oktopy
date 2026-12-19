@@ -128,7 +128,8 @@ pages.gene = g => {
   <section class="card"><h2>Across cell types, in each comparison</h2><p class="sub">Each dataset's donor-level edgeR result, pooled across datasets per cell type. Colour: pooled log2 fold change (red up, blue down); dot: FDR &lt; 0.05; blank: not tested in ≥ 2 datasets or not kept. Mouse and human symbols are matched ignoring case.</p>
   ${classes.length ? `<div class="dpwrap">${s}</div>` : `<div class="empty">Not among the pooled genes.</div>`}</section>
   <section class="card"><h2>Claims naming ${esc(g)} (${named.length})</h2>${claimTable(named.map(id => C[id]).filter(Boolean))}</section>
-  ${insig.length ? `<section class="card"><h2>Claims whose gene signatures include ${esc(g)} (${insig.length})</h2>${claimTable(insig.map(id => C[id]).filter(Boolean), {limit: 80})}</section>` : ""}`;
+  ${insig.length ? `<section class="card"><h2>Claims whose gene signatures include ${esc(g)} (${insig.length})</h2>${claimTable(insig.map(id => C[id]).filter(Boolean), {limit: 80})}</section>` : ""}
+  ${expGeneSection(g)}`;
 };
 function genesPagePlain() {
   const all = D.genes.filter(g => g.cell_class === "ALL" && !/^[A-Z]{1,2}\d{5,6}\.\d+$/.test(g.gene)).sort((a, b) => a.fdr - b.fdr);
@@ -144,6 +145,7 @@ function genePagePlain(g) {
   return `<div class="crumb"><a href="#genes">Genes</a> ›</div><h1>${esc(g)}</h1>
   <section class="card"><h2>Change in ${esc(CASES)} by cell type</h2><p class="sub">Pooled log2 fold change, ${esc(F.case_label || "cases vs controls")}; only cell types where the gene passed the consensus filter are shown.</p>${rows.length ? forest(rows.map(r => ({label: cname(r.cell_class), est: r.est, lo: r.est - 1.96 * r.se, hi: r.est + 1.96 * r.se, sig: r.fdr < 0.05, href: "#cell/" + enc(r.cell_class), tip: tip(`${g} · ${cname(r.cell_class)}`, [`log2FC <b>${f2(r.est)}</b>, FDR ${fp(r.fdr)}`, `${r.k} datasets, ${pct(r.frac_dir, 1)}% same direction`])})), {width: 620, labelW: 170, axis: "log2 fold change"}) : `<div class="empty">Not among the consistently changed genes.</div>`}</section>
   <section class="card"><h2>Claims naming ${esc(g)} (${named.length})</h2>${claimTable(named.map(id => C[id]).filter(Boolean))}</section>
-  ${insig.length ? `<section class="card"><h2>Claims whose gene signatures include ${esc(g)} (${insig.length})</h2>${claimTable(insig.map(id => C[id]).filter(Boolean), {limit: 80})}</section>` : ""}`;
+  ${insig.length ? `<section class="card"><h2>Claims whose gene signatures include ${esc(g)} (${insig.length})</h2>${claimTable(insig.map(id => C[id]).filter(Boolean), {limit: 80})}</section>` : ""}
+  ${expGeneSection(g)}`;
 };
 

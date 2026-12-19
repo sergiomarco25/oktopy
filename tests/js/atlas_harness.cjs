@@ -85,7 +85,41 @@ for (const d of (D.datasets || []).slice(0, 3)) {
   });
 }
 
-const out = {ok: errors.length === 0, routes: routes.length, errors, controls};
+// authors' markers (oktopy.markers): the dataset page's switch and the cell-type page's ordering toggle and select are
+// delegated handlers; each must re-render its section with the change
+const mk = {switch: 0, order: 0, select: 0};
+if (D.markers) {
+  const click = sel => { const b = w.document.querySelector(sel); if (b) b.dispatchEvent(new w.MouseEvent("click", {bubbles: true})); return !!b; };
+  for (const d of Object.keys(D.celltypes || {}).filter(d => (D.markers.by_dataset[d] || []).length).slice(0, 3)) {
+    go("#dataset/" + enc(d));
+    const on = w.document.querySelectorAll("section.ctgenes text.mkhit").length;
+    if (!click('[data-ctlit="off"]')) continue;
+    const off = w.document.querySelectorAll("section.ctgenes text.mkhit").length + w.document.querySelectorAll("section.ctgenes .mkdeg").length;
+    click('[data-ctlit="on"]');
+    const back = w.document.querySelectorAll("section.ctgenes text.mkhit").length;
+    if (off || back !== on) errors.push({route: "#dataset/" + d, error: `markers switch: ${on} highlighted, ${off} after off, ${back} after on`});
+    else mk.switch++;
+  }
+  for (const c of Object.keys(D.markers.by_class)) {
+    go("#cell/" + enc(c));
+    if (!w.document.querySelector("section.mkcard select[data-mksel]")) continue;
+    const rows = () => [...w.document.querySelectorAll("svg.mkhm > text[text-anchor=end]")].map(t => t.textContent).join("|");
+    const before = rows();
+    click('[data-mkorder="descriptor"]');
+    if (!w.document.querySelector('section.mkcard [data-mkorder="descriptor"].on')) errors.push({route: "#cell/" + c, error: "ordering toggle did not switch"});
+    else mk.order++;
+    click('[data-mkorder="dataset"]');
+    if (rows() !== before) errors.push({route: "#cell/" + c, error: "ordering by dataset again changed the rows"});
+    const sel = w.document.querySelector("section.mkcard select[data-mksel]"), opts = [...sel.options].map(o => o.value);
+    const last = opts[opts.length - 1];
+    sel.value = last; sel.dispatchEvent(new w.Event("change", {bubbles: true}));
+    const now = w.document.querySelector("section.mkcard select[data-mksel]");
+    if (!now || now.value !== last) errors.push({route: "#cell/" + c, error: "the subclass select did not re-render the matches"});
+    else mk.select++;
+  }
+}
+
+const out = {ok: errors.length === 0, routes: routes.length, errors, controls, markers: mk};
 if (opt("--json")) fs.writeFileSync(opt("--json"), JSON.stringify(out, null, 1));
-console.log(JSON.stringify({ok: out.ok, routes: out.routes, n_errors: errors.length, errors: errors.slice(0, 60), controls}, null, 1));
+console.log(JSON.stringify({ok: out.ok, routes: out.routes, n_errors: errors.length, errors: errors.slice(0, 60), controls, markers: mk}, null, 1));
 process.exit(out.ok ? 0 : 1);

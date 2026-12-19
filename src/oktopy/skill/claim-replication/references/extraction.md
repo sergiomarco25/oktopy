@@ -83,3 +83,68 @@ record the decision in the project's region glossary.
 - Every quote <= 15 words and found verbatim in the text; every location exists.
 - No claim without comparison, direction and template; no-difference claims phrased explicitly.
 - `oktopy merge` passes; `validation.tsv` lists no errors; ids unique and consecutive.
+- Every experiment record passes the same checks (`pytest tests`, `test_experiments_follow_the_rules`).
+- Every marker record passes its checks (`test_markers_follow_the_rules`) and `oktopy markers quotes` finds every
+  marker quote in the full text (section 10).
+
+## 9. Experiments: the authors' checks of their own claims
+Read Results, every figure legend panel by panel, Methods and the supplementary figures for experiments that check a
+sequencing claim with another method: in situ hybridisation (RNAscope, smFISH), immunostaining (IHC, IF),
+RT-qPCR, western blot, cell or animal models. Each becomes one record in `claims/experiments/<paper_id>.yaml`
+(fields: `claims/SCHEMA.md`, "Experiments"), never a claim.
+
+- Link it (`claims`) to the sequencing claim(s) of the same paper that it checks. Check the link against the full
+  text: an experiment on the share of marker-positive cells checks a composition claim or, if the authors say so, a
+  gene-expression claim, but it cannot tell lower expression from fewer cells; say so in `notes`.
+- `quote`: at most 40 words, verbatim, checked by script against the full text.
+- `figure`: the panel, and `figure_url`: the DOI or the PMC figure page. Never download, commit or embed a figure:
+  most papers are not CC BY, and the store is.
+- `targets` and `counterstain` as gene symbols; map protein and antibody names through
+  `claims/vocab/target_aliases.tsv` and add rows there.
+- Donors per group (`n_case`, `n_ref`) and what the test treated as independent (`unit_of_analysis`); legends often
+  give cells per group, which is not the donor count. `unclear` when the paper does not say.
+- `result` from the reported statistic. Where direction or significance is only visible in the plot, look at the
+  panel and say in `notes` that the value was read from the figure.
+- A comparison other than the claim's (another stage bin, a subset of cases) is allowed for `confirms` and
+  `direction_only` only with a note starting "Comparison differs:".
+- An experiment that checks the marker itself (e.g. that an antibody labels the cell type) is a `marker_check` on
+  the records that use the marker, not a record of its own.
+- Ask the user, listing the cases together, when no claim of the paper fits, when legend and text disagree, when
+  significance or the unit tested is unclear, or when a link would need a claim of another paper.
+- An experiment already stored as a claim (an imaging-only claim, or an experiment inside a claim's `method`) is
+  converted: the record keeps the old claim id in `former_claim_id`, the claim is removed (or reduced to its
+  sequencing part), and `[experiment] claim_modalities` lists the modality so the checks catch the next one.
+- Only when the user decides that such a claim is a conclusion of the paper that no sequencing claim states, it stays
+  a claim: write the reason in its `kept_as_claim` field and add a record of the experiment that links to it.
+
+## 10. Markers: the genes a paper used to identify its cell types
+Each paper also gets `claims/markers/<paper_id>.yaml`: the marker genes its text says it used to identify each cell
+class and subclass (fields: `claims/SCHEMA.md`, "Markers"). A paper whose data the project uses but whose claims were
+not extracted (a dataset's source paper) gets the same file and a row in `inventory/papers.tsv` with no claim file.
+Marker records are shown in the atlas, never rated.
+
+1. Take the full text as for the claims: `oktopy markers fetch <paper>` writes the PMC JATS XML (NCBI efetch
+   `db=pmc`; Europe PMC `fullTextXML` fails for author manuscripts) to `raw/fulltext/<paper>.xml`, outside git. For a
+   preprint outside PMC, save the server's JATS XML or text there under the same name.
+2. Read the first Results section and the Methods (the clustering, annotation and subclustering paragraphs). Also read
+   the subclustering paragraphs of later Results sections, where subclasses are introduced.
+3. Write one record per class and per subclass that the text names together with genes:
+   - the genes exactly as listed, in the paper's order, with protein and old gene names mapped to symbols through
+     `claims/vocab/target_aliases.tsv` (add rows there; mouse symbols in mouse case);
+   - `class`: the harmonised class (`config/harmonise.toml cell_classes`);
+   - `datasets`: the project's datasets whose labels come from this annotation; empty when the data are not in the
+     project;
+   - `data_label`: the label as the dataset's `author_cell_type` spells it, when it differs from the paper's; look
+     it up in `annotation.labels` of `results/celltypes/<dataset>.json`;
+   - `descriptor`: only when the paper gives the subclass a descriptive name ("homeostatic", "disease-associated");
+     add the term and its normalised descriptor to `claims/vocab/subclass_descriptors.tsv`;
+   - `quote`: verbatim, at most 40 words, and `location` ("Results, first section, para. 2", "Methods, Cell type
+     annotation").
+4. Check every quote by script: `oktopy markers quotes <paper>` finds each one in `raw/fulltext/`.
+5. Do not infer markers the text does not state. Do not take genes from figures, dot plots or supplementary tables,
+   even when the text points to them.
+
+Ask the user, listing the cases together, when a paper names its cell types but no marker genes in the text (record
+nothing for it), when a paper's class label does not map to one harmonised class, when a subclass's genes are only
+described as "higher" or "enriched" so that it is unclear whether they defined the subclass, and when a dataset's
+source paper cannot be identified from its accession.

@@ -190,6 +190,18 @@ def test_atlas_script_has_no_repeated_top_level_names():
                         while js[k] != d:
                             k += 2 if js[k] == "\\" else 1
                         j = k
+                    elif d == "/" and js[:j].rstrip()[-1:] in tuple("(,=:[!&|?{};+-*%<>~^"):
+                        # a regex literal inside ${ ... }, such as .replace(/"/g, ...): its quotes open no string
+                        k, cls = j + 1, False
+                        while cls or js[k] != "/":
+                            if js[k] == "\\":
+                                k += 1
+                            elif js[k] == "[":
+                                cls = True
+                            elif js[k] == "]":
+                                cls = False
+                            k += 1
+                        j = k
                 j += 1
             i = j
             continue

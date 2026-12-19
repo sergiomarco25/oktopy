@@ -8,7 +8,10 @@ Start a project
   run         every step below in order for the project's datasets ([pipeline] datasets); --from / --to STEP
 Claims
   schema      write claims/schema/*.json from config/schema.toml
-  merge       validate the per-paper claim files and merge them (claims/claims.yaml, claims.tsv, validation.tsv)
+  merge       validate the per-paper claim, experiment and marker files and merge them (claims/claims.yaml,
+              claims.tsv, experiments.yaml, markers.yaml, validation.tsv)
+  markers     check | fetch [PAPER...] | quotes [--texts DIR] [PAPER...]: the marker records' rules, PMC full texts
+              (raw/fulltext/), every marker quote found verbatim in its paper's full text
   contexts    map every claim to its dataset, regions, cell classes and contrast (claims/contexts.tsv)
   supplements [--list] [--only REGEX] [PAPER...]: list (--list) or download the papers' supplementary files
               (raw/supplements/); --only: file names matching REGEX in full (re.fullmatch)
@@ -61,7 +64,7 @@ import sys
 from oktopy import __version__
 
 COMMANDS = {"schema": "schema", "merge": "claims", "contexts": "contexts", "signatures": "signatures",
-            "supplements": "supplements", "harmonise": "harmonise", "relabel": "harmonise:relabel_main",
+            "supplements": "supplements", "markers": "markers", "harmonise": "harmonise", "relabel": "harmonise:relabel_main",
             "pseudobulk": "pseudobulk", "de-cache": "de_cache", "de-log": "de_cache:rebuild_main", "tests": "retest", "genesets": "genesets",
             "meta": "claim_meta", "store": "build_store", "rating": "rating", "synthesis": "synthesis", "registry": "registry",
             "calibrate": "calibration", "power": "power", "multiverse": "multiverse", "perturb": "perturbation", "states": "states", "atlas": "atlas",

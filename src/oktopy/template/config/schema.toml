@@ -43,6 +43,7 @@ testable_with = "data type needed to re-test"
 test_template = "re-test template"
 requires = "metadata or features needed beyond disease labels"
 notes = "caveats, ambiguities"
+kept_as_claim = "only for a claim whose modality is one of [experiment] claim_modalities: why it stays a claim (a conclusion of the paper that no sequencing claim states); an experiment record must document its experiment"
 
 [finding_text]
 id = "F-<short-name>"
@@ -54,3 +55,77 @@ contrast = "contrast code (config/contrasts.toml)"
 null_claim = "true if the finding asserts the absence of an effect"
 evidence = "where the per-dataset estimates are (oktopy.store.resolve_evidence)"
 analysis = "how the finding was produced (script, spec, date)"
+
+# Experiments (oktopy.experiments, claims/SCHEMA.md): the orthogonal wet-lab experiments the authors ran to check a
+# sequencing claim, one file per paper in claims/experiments/. They are shown with the claims, never rated. Regions,
+# cell types and directions use the vocabularies above.
+[experiment]
+version = "1.0.0"
+# modalities that may appear only in experiment records, never in a claim (e.g. ["imaging"] once the imaging claims
+# are experiment records)
+claim_modalities = []
+required = ["id", "paper", "claims", "statement", "quote", "figure", "assay", "readout", "targets", "region",
+    "cell_type", "comparison", "direction", "unit_of_analysis", "tissue_source", "result"]
+
+[experiment.vocab]
+assay = ["RNAscope", "HiPlex RNAscope", "smFISH", "IHC", "IF", "multiplex IF", "RT-qPCR", "western blot", "ELISA",
+    "flow cytometry", "iPSC", "organoid", "mouse model", "other"]
+readout = ["mRNA", "protein"]
+unit_of_analysis = ["donors", "cells", "ROIs", "images", "unclear"]
+tissue_source = ["same_donors", "same_cohort", "independent_cohort", "unknown"]
+result = ["confirms", "direction_only", "not_significant", "contradicts", "no_contrast"]
+
+[experiment.text]
+id = "<paper_id>-E<nn>, numbered in order of appearance"
+paper = "paper id (inventory/papers.tsv); the file name without .yaml"
+claims = "ids of the claims of this paper that the experiment checks (at least one)"
+statement = "what the experiment showed, in one sentence"
+quote = "verbatim from the paper, at most 40 words"
+figure = "panel(s), e.g. 'Fig. 1F'; supplementary as 'Fig. S5'"
+figure_url = "DOI, or the PMC figure page if one exists; figures are linked, never copied"
+assay = "the experiment's method"
+readout = "what was measured: mRNA or protein"
+targets = "official gene symbols of what was measured (protein and antibody names mapped through claims/vocab/target_aliases.tsv)"
+counterstain = "gene symbols of markers used to gate cells, e.g. a cell-type marker"
+marker_check = "an experiment that checked the marker itself, e.g. its specificity"
+region = "region(s) or tissue(s), as in claims"
+cell_type = "broad cell class(es), as in claims"
+cell_state = "named subpopulation, as in claims"
+comparison = "groups compared, as in claims; 'none' without a group contrast"
+direction = "direction found, as in claims; NA when comparison is none"
+n_case = "donors in the case group"
+n_ref = "donors in the reference group"
+n_units = "cells, ROIs or images, if reported"
+unit_of_analysis = "what the authors' test treated as independent"
+tissue_source = "whose tissue: the sequenced donors, their cohort, an independent cohort, or unknown"
+result = "confirms (significant, same direction), direction_only (same direction, no or failed test), not_significant, contradicts, no_contrast"
+reported_stat = "test, statistic and P, as reported"
+former_claim_id = "the claim id this record replaced, if it was converted from a claim"
+notes = "caveats: legend and text disagree, unclear units, small n, a comparison other than the claim's ('comparison differs: ...')"
+
+# Marker records (oktopy.markers, claims/SCHEMA.md): the marker genes a paper says, in its text, that it used to
+# identify its cell classes and subclasses, one file per paper in claims/markers/. Shown in the atlas, never rated.
+# `class` takes a value of config/harmonise.toml cell_classes; `descriptor` is normalised through descriptor_vocab
+# (columns term, descriptor).
+[markers]
+version = "1.0.0"
+levels = ["class", "subclass"]
+species = ["human", "mouse"]
+descriptor_vocab = "claims/vocab/subclass_descriptors.tsv"
+required = ["id", "paper", "level", "label", "class", "genes", "quote", "location", "species"]
+
+[markers.text]
+id = "<paper_id>-M<nn>, numbered in order of appearance"
+paper = "paper id (inventory/papers.tsv); the file name without .yaml"
+datasets = "dataset ids whose labels come from this annotation; empty when the paper's data are not in the project"
+level = "class or subclass"
+label = "the name as written in the paper"
+data_label = "the label as it appears in the dataset's author label column, when it differs from label"
+class = "harmonised class (config/harmonise.toml cell_classes)"
+parent = "for a subclass: the paper's label of its class"
+descriptor = "a descriptive name the paper gives the subclass, as written; normalised through descriptor_vocab"
+genes = "official gene symbols, in the paper's order (mouse case for mouse); aliases mapped through claims/vocab/target_aliases.tsv"
+quote = "verbatim from the paper's text, at most 40 words; checked against the full text"
+location = "where in the text, e.g. 'Results, first section, para. 2' or 'Methods, Cell type annotation'"
+species = "species of the annotated cells"
+notes = "caveats"

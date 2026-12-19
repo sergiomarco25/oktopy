@@ -15,5 +15,9 @@ known answer. Run everything with `oktopy run` (about two minutes), then open `r
 | smith2024-C05 | endothelial share does not differ | unchanged | Inconclusive (equivalence needs more donors) |
 | jones2025-C04 | immune cells closer to epithelium (spatial) | no spatial data | Untested |
 
+Both papers also record the marker genes their text used for each cell class and for two immune subclasses
+(`claims/markers/`): the atlas highlights them on the dataset pages and compares the subclasses on the Immune page,
+where Smith's Imm1 and Jones's I-a share two of their four genes (Jaccard 0.5). They are never rated.
+
 Certainty and the reason for each step: `claims/store/claim_rating.tsv`. The walk-through: docs/tutorial.md in
 the oktopy repository.

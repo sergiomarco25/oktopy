@@ -1,0 +1,57 @@
+# Marker records of a fictitious paper (Jones et al. 2025) for the oktopy worked example. Format: claims/SCHEMA.md.
+- id: jones2025-M01
+  paper: jones2025
+  datasets: [jones2025]
+  level: class
+  label: epithelium
+  data_label: Epi
+  class: Epithelial
+  genes: [EPCAM, KRT18, KRT19]
+  quote: We annotated epithelium by EPCAM, KRT18 and KRT19
+  location: Methods, Cell type annotation
+  species: human
+- id: jones2025-M02
+  paper: jones2025
+  datasets: [jones2025]
+  level: class
+  label: immune cells
+  data_label: Imm
+  class: Immune
+  genes: [PTPRC, CD68, LYZ]
+  quote: immune cells by PTPRC, CD68 and LYZ
+  location: Methods, Cell type annotation
+  species: human
+- id: jones2025-M03
+  paper: jones2025
+  datasets: [jones2025]
+  level: subclass
+  label: I-a
+  class: Immune
+  parent: immune cells
+  descriptor: interferon high
+  genes: [IFI6, ISG15, OAS1]
+  quote: an interferon high subcluster, I-a, expressed IFI6, ISG15 and OAS1
+  location: Results, section 2, para. 2
+  species: human
+- id: jones2025-M04
+  paper: jones2025
+  datasets: [jones2025]
+  level: subclass
+  label: I-b
+  class: Immune
+  parent: immune cells
+  genes: [CD74, CD68]
+  quote: while I-b expressed CD74 and CD68
+  location: Results, section 2, para. 2
+  species: human
+- id: jones2025-M05
+  paper: jones2025
+  datasets: [jones2025]
+  level: class
+  label: fibroblasts
+  data_label: Fib
+  class: Fibroblast
+  genes: [PDGFRA, COL1A2, DCN]
+  quote: and fibroblasts by PDGFRA, COL1A2 and DCN
+  location: Methods, Cell type annotation
+  species: human

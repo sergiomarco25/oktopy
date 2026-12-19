@@ -93,8 +93,16 @@ def make_public(con, private_datasets, private_papers, separable_findings=(), re
             con.execute(f"DELETE FROM '{t}' WHERE dataset IN ({_ph(len(pd_))})", pd_)
     if pp:
         con.execute(f"DELETE FROM signature WHERE paper IN ({_ph(len(pp))})", pp)
+        if "experiment" in tables:  # experiment records of private papers (their links went with the claims)
+            removed["experiments of private papers"] = con.execute(
+                f"DELETE FROM experiment WHERE paper IN ({_ph(len(pp))})", pp).rowcount
+        if "marker" in tables:  # marker records of private papers, with their genes and similarities
+            removed["marker records of private papers"] = con.execute(
+                f"DELETE FROM marker WHERE paper IN ({_ph(len(pp))})", pp).rowcount
         removed["private papers in the literature inventory"] = con.execute(
             f"DELETE FROM source WHERE paper_id IN ({_ph(len(pp))})", pp).rowcount
+    if "marker" in tables:
+        removed.update(scope_markers(con, pd_))
     con.execute("DELETE FROM claim_signature WHERE signature_id NOT IN (SELECT signature_id FROM signature)")
     con.execute("DELETE FROM signature WHERE signature_id NOT IN (SELECT signature_id FROM claim_signature)")
     con.execute("DELETE FROM signature_gene WHERE signature_id NOT IN (SELECT signature_id FROM signature)")
@@ -117,6 +125,22 @@ def make_public(con, private_datasets, private_papers, separable_findings=(), re
             removed["evidence tables pooled over private data"] = len(gone)
     con.commit()
     return removed
+
+
+def scope_markers(con, private_datasets):
+    """Marker records name the datasets their labels come from (column `datasets`, ';'-joined): take the private
+    datasets out of that list (the record stays, as a record of its paper), and drop the genes and similarities of
+    records that are gone."""
+    priv, n = set(private_datasets), 0
+    for mid, ds in con.execute("SELECT marker_id, datasets FROM marker").fetchall():
+        keep = [d for d in str(ds or "").split(";") if d and d not in priv]
+        if ";".join(keep) != (ds or ""):
+            con.execute("UPDATE marker SET datasets = ? WHERE marker_id = ?", (";".join(keep), mid))
+            n += 1
+    con.execute("DELETE FROM marker_gene WHERE marker_id NOT IN (SELECT marker_id FROM marker)")
+    con.execute("DELETE FROM marker_subclass_similarity WHERE marker_a NOT IN (SELECT marker_id FROM marker) "
+                "OR marker_b NOT IN (SELECT marker_id FROM marker)")
+    return {"marker records without their private datasets": n} if n else {}
 
 
 def redact(con, private_ids):

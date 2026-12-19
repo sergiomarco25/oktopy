@@ -1,4 +1,5 @@
-"""Checks of this project (run by CI): the config, the contrasts, the claim schema and every claim file.
+"""Checks of this project (run by CI): the config, the contrasts, the claim schema, every claim file, every
+experiment record and every marker record.
 
 Needs oktopy (with pyyaml, jsonschema, pandas) and pytest:  pytest tests
 """
@@ -17,7 +18,7 @@ import oktopy  # noqa: E402
 from oktopy import config as cfg  # noqa: E402
 from oktopy import schema  # noqa: E402
 
-NOT_PAPERS = {"claims", "findings", "background", "questions", "synthesis"}
+NOT_PAPERS = {"claims", "findings", "background", "questions", "synthesis", "experiments", "markers"}
 
 
 def test_oktopy_version_matches_the_pin():
@@ -80,7 +81,8 @@ def test_regions_have_glossary_rows():
 
 
 def test_schema_files_are_current():
-    for name, built in (("claim", schema.claim_schema()), ("finding", schema.finding_schema())):
+    for name, built in (("claim", schema.claim_schema()), ("finding", schema.finding_schema()),
+                        ("experiment", schema.experiment_schema()), ("marker", schema.marker_schema())):
         f = ROOT / "claims" / "schema" / f"{name}.schema.json"
         assert json.loads(f.read_text()) == built, "run `oktopy schema`"
         jsonschema.Draft7Validator.check_schema(built)
@@ -104,3 +106,26 @@ def test_findings_validate():
     v = jsonschema.Draft7Validator(schema.finding_schema())
     recs = yaml.safe_load((ROOT / "claims" / "findings.yaml").read_text()) or []
     assert not [e.message for r in recs for e in v.iter_errors(r)]
+
+
+def _claims():
+    return [c for f in sorted(p for p in (ROOT / "claims").glob("*.yaml") if p.stem not in NOT_PAPERS)
+            for c in (yaml.safe_load(f.read_text()) or [])]
+
+
+def test_experiments_follow_the_rules():
+    """claims/experiments/<paper>.yaml (oktopy.experiments): each record validates against the schema, has an id
+    <paper>-E<nn> in order, links to sequencing claims of its paper, is not also stored as a claim, agrees with its
+    claims in direction and comparison as its result says, and names its targets by gene symbol."""
+    from oktopy import experiments
+    problems = experiments.check_project(ROOT, claims=_claims())
+    assert not problems, "\n".join(f"{i} {f}: {m}" for i, f, m in problems[:30])
+
+
+def test_markers_follow_the_rules():
+    """claims/markers/<paper>.yaml (oktopy.markers): each record validates against the schema, has an id
+    <paper>-M<nn> in order, names a paper of the inventory, a class of config/harmonise.toml, datasets of the project
+    and genes by symbol, and a descriptor of the descriptor vocabulary."""
+    from oktopy import markers
+    problems = markers.check_project(ROOT)
+    assert not problems, "\n".join(f"{i} {f}: {m}" for i, f, m in problems[:30])

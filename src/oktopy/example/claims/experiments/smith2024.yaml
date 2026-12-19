@@ -1,0 +1,64 @@
+# Experiments of a fictitious paper (Smith et al. 2024) for the oktopy worked example: the orthogonal experiments the
+# authors ran to check their sequencing claims. Shown with the claims, never rated. Format: claims/SCHEMA.md.
+- id: smith2024-E01
+  paper: smith2024
+  claims: [smith2024-C02]
+  statement: SPP1 mRNA was higher in immune cells of cases than of controls by in situ hybridisation.
+  quote: in situ hybridisation confirmed higher SPP1 transcript levels in immune cells of cases
+  figure: Fig. 2d
+  assay: RNAscope
+  readout: mRNA
+  targets: [SPP1]
+  counterstain: [PTPRC]
+  region: front
+  cell_type: Immune
+  comparison: case vs control
+  direction: up
+  n_case: 6
+  n_ref: 6
+  n_units: 412 cells
+  unit_of_analysis: donors
+  tissue_source: same_cohort
+  result: confirms
+  reported_stat: 't-test on donor means, P = 0.004'
+- id: smith2024-E02
+  paper: smith2024
+  claims: [smith2024-C04]
+  statement: HIF1A protein was lower in endothelial cells of cases than of controls by immunofluorescence.
+  quote: HIF1A immunoreactivity in endothelial cells was reduced in cases
+  figure: Fig. S4
+  assay: IF
+  readout: protein
+  targets: [HIF1A]
+  counterstain: [PECAM1]
+  region: front
+  cell_type: Endothelial
+  comparison: case vs control
+  direction: down
+  n_case: 4
+  n_ref: 4
+  unit_of_analysis: cells
+  tissue_source: same_donors
+  result: contradicts
+  reported_stat: 'Mann-Whitney on cells, P = 0.01'
+  notes: Antibody named CD31 in the legend (PECAM1).
+- id: smith2024-E03
+  paper: smith2024
+  claims: [smith2024-C01]
+  statement: More immune cells were seen in tissue sections of cases than of controls by immunohistochemistry.
+  quote: sections from cases showed denser immune infiltrates
+  figure: Fig. 1d
+  assay: IHC
+  readout: protein
+  targets: [PTPRC]
+  region: front
+  cell_type: Immune
+  comparison: case vs control
+  direction: up
+  n_case: 5
+  n_ref: 5
+  unit_of_analysis: unclear
+  tissue_source: unknown
+  result: direction_only
+  former_claim_id: smith2024-C07
+  notes: Stored as claim smith2024-C07 (imaging) before experiments were records; no test reported.

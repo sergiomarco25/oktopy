@@ -9,3 +9,14 @@
 .ctbar{display:inline-block;width:40px;height:6px;background:var(--grid);margin-right:6px;vertical-align:1px}.ctbar i{display:block;height:6px;background:var(--accent)}
 .ctseg{display:flex;gap:4px}.ctseg button{font:inherit;font-size:12px;padding:2px 9px;border:1px solid var(--line);border-radius:2px;background:var(--bg);color:var(--ink2);cursor:pointer}
 .ctseg button.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+/* authors' marker records (oktopy.markers): dataset pages and cell-type pages */
+.ctseglab{font-size:12px;color:var(--muted);align-self:center;margin-right:2px}.ctsegsep{width:10px}
+.mklist{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}
+.mkrec{font-size:13.5px;line-height:1.55;margin:2px 0;max-width:var(--measure)}.mkrec.mksub{margin-left:22px;font-size:13px}
+.mklab{color:var(--ink)}.mkg{font-style:italic}.mkdeg{color:var(--good)}
+.mkloc{color:var(--muted);font-size:12px;margin-left:6px}
+.mkcons{font-size:14px;margin:6px 0}
+.mkpapers{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px 26px}
+.mkph{font-size:13px;color:var(--ink2);border-bottom:1px solid var(--line);margin-bottom:3px}
+.mksel{margin:8px 0}.mksel select{font:inherit;font-size:12.5px;max-width:420px}
+.mkcard h4{margin:10px 0 2px;font-size:13px;color:var(--ink2);text-transform:capitalize}

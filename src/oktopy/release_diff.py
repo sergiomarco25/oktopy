@@ -5,6 +5,8 @@ Compares two stores claim by claim (e.g. results/releases/v1.0.0/claim_store.sql
 DIR/changes.tsv, one row per change (claim_id, change, old, new, statement), and DIR/CHANGES.md: counts, then every
 change that alters what a reader would conclude (verdict, certainty, claims added or removed). Changes recorded:
   added, removed           claim present in one store only
+  moved_to_experiment      claim gone because an experiment record replaced it (its former_claim_id); new = the
+                           experiment id, reported as "moved to experiment <id>", not as removed
   verdict, certainty       rating changed
   cohorts                  number of independent cohorts in the rating
   effect                   pooled effect moved by 0.05 or more (approx. SMD)
@@ -34,6 +36,15 @@ def _claims(con):
     return rows
 
 
+def _moved(con):
+    """{former claim id: experiment id} of a store's experiment records (none in stores built before experiment records)."""
+    try:
+        return {r[0]: r[1] for r in con.execute("SELECT former_claim_id, experiment_id FROM experiment "
+                                                "WHERE former_claim_id IS NOT NULL AND former_claim_id != ''")}
+    except sqlite3.Error:
+        return {}
+
+
 def label(con, path):
     try:
         return con.execute("SELECT [commit] FROM build_info").fetchone()[0] or str(path)
@@ -53,6 +64,7 @@ def diff(old_db, new_db):
     a = sqlite3.connect(f"file:{old_db}?mode=ro", uri=True)
     b = sqlite3.connect(f"file:{new_db}?mode=ro", uri=True)
     old, new = _claims(a), _claims(b)
+    moved = _moved(b)
     rows = []
 
     def add(cid, change, o, n, statement=""):
@@ -65,7 +77,10 @@ def diff(old_db, new_db):
             add(cid, "added", "", n.get("verdict"), n.get("statement"))
             continue
         if n is None:
-            add(cid, "removed", o.get("verdict"), "", o.get("statement"))
+            if cid in moved:
+                add(cid, "moved_to_experiment", o.get("verdict"), moved[cid], o.get("statement"))
+            else:
+                add(cid, "removed", o.get("verdict"), "", o.get("statement"))
             continue
         st = n.get("statement")
         for f in ("verdict", "certainty"):
@@ -112,6 +127,12 @@ def write(rows, labels, out):
         if sel:
             md += ["", f"## {title}", ""]
             md += [f"- `{r['claim_id']}`: {r['old'] or '(none)'} → {r['new'] or '(none)'}. {_short(r['statement'])}" for r in sel]
+    sel = [r for r in rows if r["change"] == "moved_to_experiment"]
+    if sel:
+        md += ["", f"## Claims moved to experiments ({len(sel)})", "",
+               "These were experiments stored as claims; each is now an experiment record shown with the claim it "
+               "checks, and no longer rated.", ""]
+        md += [f"- `{r['claim_id']}`: moved to experiment `{r['new']}`. {_short(r['statement'])}" for r in sel]
     for kind, title in (("added", "Claims added"), ("removed", "Claims removed")):
         sel = [r["claim_id"] for r in rows if r["change"] == kind]
         if sel:

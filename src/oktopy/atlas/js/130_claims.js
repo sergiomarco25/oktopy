@@ -1,5 +1,6 @@
 // --- claims explorer
-const cf = {q: "", theme: "", cell: "", region: "", tier: "", cert: "", origin: "", ds: "", species: "", gp: "", order: ""};
+const CF0 = {q: "", theme: "", cell: "", region: "", tier: "", cert: "", origin: "", ds: "", species: "", gp: "", order: "", exp: "", assay: ""};
+const cf = {...CF0};
 // dataset columns of the claims table, ordered and grouped by a dataset attribute: the [groups] groupings that are
 // properties of a dataset (not "region", which is per test), then species, assay, region, year, ancestry, donors
 const DS_ORDER = (() => { const a = {}, nr = "not reported";
@@ -26,47 +27,67 @@ const GP_OPTS = (() => { const n = {};
   for (const g of (GRPD.diff || [])) { if (g.pattern !== "one group tested") n[`${g.grouping}|${g.pattern}`] = (n[`${g.grouping}|${g.pattern}`] || 0) + 1;
     if (g.p_between != null && g.p_between < 0.05) n[`${g.grouping}|differ`] = (n[`${g.grouping}|differ`] || 0) + 1; }
   return Object.entries(n).sort((a, b) => a[0].localeCompare(b[0])); })();
-const gpMatch = c => { if (!cf.gp) return true; const [k, pat] = cf.gp.split("|"), d = GDIFF_OF[c.id]?.[k];
+const gpMatch = (c, st = cf) => { if (!st.gp) return true; const [k, pat] = st.gp.split("|"), d = GDIFF_OF[c.id]?.[k];
   return !!d && (pat === "differ" ? d.p_between != null && d.p_between < 0.05 : d.pattern === pat); };
+// The claim filters, shared by the Claims page and the dataset pages: claimFilterBar(state, opts) draws the controls,
+// claimFilter(state) is the predicate, bindFilterBar(state, opts, redraw) wires them. opts: p = id prefix, hide = keys
+// whose control is left out (a dataset page fixes its source dataset), order = the "Datasets by" control.
+function claimFilterBar(st, o = {}) {
+  const p = o.p || "cf", hide = new Set(o.hide || []), list = o.claims || D.claims;
+  const themes = [...new Set(list.flatMap(c => split(c.themes)))].sort();
+  const opt = (vals, cur, lab) => `<option value="">${lab}</option>` + vals.map(v => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(v)}</option>`).join("");
+  const exp = EXPS.length ? `<select id="${p}e"><option value="">Any evidence</option><option value="with" ${st.exp === "with" ? "selected" : ""}>With experimental validation</option><option value="without" ${st.exp === "without" ? "selected" : ""}>Without experimental validation</option></select><select id="${p}a" style="${st.exp === "with" ? "" : "display:none"}">${opt(EXP_ASSAYS, st.assay, "Any assay")}</select>` : "";
+  const species = SPLIT ? `<select id="${p}s"><option value="">All species</option>${SPECIES.map(s => `<option value="${esc(s)}" ${s === st.species ? "selected" : ""}>${esc(spName(s))} claims</option>`).join("")}</select>` : "";
+  const gp = GP_OPTS.length ? `<select id="${p}g"><option value="">Any group pattern</option>${GP_OPTS.map(([v, n]) => { const [k, pat] = v.split("|"); return `<option value="${esc(v)}" ${v === st.gp ? "selected" : ""}>${esc(k)}: ${esc(pat === "differ" ? "groups differ (p < 0.05)" : pat)} (${n})</option>`; }).join("")}</select>` : "";
+  return `<input class="f" id="${p}q" placeholder="Search text, gene, state…" value="${esc(st.q)}" style="width:220px">
+    <select id="${p}t">${opt(themes, st.theme, "All themes")}</select>
+    <select id="${p}c">${opt([...new Set(list.flatMap(c => split(c.cell_types)))].sort(), st.cell, "All cell types")}</select>
+    <select id="${p}r">${opt([...new Set(list.flatMap(c => split(c.region_groups)))].sort(), st.region, "All region groups")}</select>
+    <select id="${p}i">${opt(VORDER.filter(v => list.some(c => (c.verdict || "Untested") === v)), st.tier, "All verdicts")}</select>
+    <select id="${p}k">${opt(CORDER, st.cert, "Any certainty")}</select>${exp}
+    <select id="${p}o"><option value="">Published claims and findings</option><option value="published" ${st.origin === "published" ? "selected" : ""}>Published claims only</option><option value="finding" ${st.origin === "finding" ? "selected" : ""}>This study's findings only</option></select>
+    ${hide.has("ds") ? "" : `<select id="${p}d">${opt(DSORDER, st.ds, "All source datasets")}</select>`}${species}${gp}
+    ${o.order ? `<label class="sub">Datasets by <select id="${p}x"><option value="">as listed</option>${[...Object.keys(DS_ORDER), "donors"].map(k => `<option value="${esc(k)}" ${k === st.order ? "selected" : ""}>${esc(k === "donors" ? "donors (most first)" : k)}</option>`).join("")}</select></label>` : ""}`;
+}
+function claimFilter(st) {
+  const q = (st.q || "").toLowerCase();
+  return c => (!q || `${c.id} ${c.statement} ${c.cell_state} ${c.genes} ${c.subject}`.toLowerCase().includes(q)) && (!st.theme || split(c.themes).includes(st.theme)) &&
+    (!st.cell || split(c.cell_types).includes(st.cell)) && (!st.region || split(c.region_groups).includes(st.region)) && (!st.tier || (c.verdict || "Untested") === st.tier) && (!st.cert || c.certainty === st.cert) && (!st.origin || (c.origin || "published") === st.origin) && (!st.ds || c.ds === st.ds) &&
+    (!st.species || spOfC(c).includes(st.species)) && gpMatch(c, st) &&
+    (!st.exp || (st.exp === "with") === !!EXP_C[c.id]) && (!st.assay || st.exp !== "with" || (EXP_C[c.id] || []).some(x => x.assay === st.assay));
+}
+function bindFilterBar(st, o, redraw) {
+  const p = o.p || "cf";
+  const b = (id, k) => { const e = $("#" + p + id); if (e) e.addEventListener("input", () => { st[k] = e.value;
+    if (k === "exp") { if (st.exp !== "with") st.assay = ""; const a = $("#" + p + "a"); if (a) { a.style.display = st.exp === "with" ? "" : "none"; if (!st.assay) a.value = ""; } }
+    redraw(); }); };
+  b("q", "q"); b("t", "theme"); b("c", "cell"); b("r", "region"); b("i", "tier"); b("k", "cert"); b("o", "origin"); b("d", "ds"); b("s", "species"); b("g", "gp"); b("x", "order"); b("e", "exp"); b("a", "assay");
+}
 pages.claims = params => {
   if (params) Object.assign(cf, params);
-  const themes = [...new Set(D.claims.flatMap(c => split(c.themes)))].sort();
-  const opt = (vals, cur, lab) => `<option value="">${lab}</option>` + vals.map(v => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(v)}</option>`).join("");
-  return `<h1>Claims</h1><p class="lead">Every catalogued claim (rows) with its rating (verdict${glsI("verdict")} and certainty${glsI("certainty")}, ●●●● = high) and its re-test in each dataset (columns). Ranked by rating. Click a row for its full context and data; click a column header for the dataset.</p>
-  <section class="card"><div class="controls">
-    <input class="f" id="cfq" placeholder="Search text, gene, state…" value="${esc(cf.q)}" style="width:220px">
-    <select id="cft">${opt(themes, cf.theme, "All themes")}</select>
-    <select id="cfc">${opt([...new Set(D.claims.flatMap(c => split(c.cell_types)))].sort(), cf.cell, "All cell types")}</select>
-    <select id="cfr">${opt([...new Set(D.claims.flatMap(c => split(c.region_groups)))].sort(), cf.region, "All region groups")}</select>
-    <select id="cfi">${opt(VORDER.filter(v => D.claims.some(c => (c.verdict || "Untested") === v)), cf.tier, "All verdicts")}</select>
-    <select id="cfk">${opt(CORDER, cf.cert, "Any certainty")}</select>
-    <select id="cfo"><option value="">Published claims and findings</option><option value="published" ${cf.origin === "published" ? "selected" : ""}>Published claims only</option><option value="finding" ${cf.origin === "finding" ? "selected" : ""}>This study's findings only</option></select>
-    <select id="cfd">${opt(DSORDER, cf.ds, "All source datasets")}</select>${SPLIT ? `<select id="cfs"><option value="">All species</option>${SPECIES.map(s => `<option value="${esc(s)}" ${s === cf.species ? "selected" : ""}>${esc(spName(s))} claims</option>`).join("")}</select>` : ""}${GP_OPTS.length ? `<select id="cfg"><option value="">Any group pattern</option>${GP_OPTS.map(([v, n]) => { const [k, pat] = v.split("|"); return `<option value="${esc(v)}" ${v === cf.gp ? "selected" : ""}>${esc(k)}: ${esc(pat === "differ" ? "groups differ (p < 0.05)" : pat)} (${n})</option>`; }).join("")}</select>` : ""}
-    <label class="sub">Datasets by <select id="cfx"><option value="">as listed</option>${[...Object.keys(DS_ORDER), "donors"].map(k => `<option value="${esc(k)}" ${k === cf.order ? "selected" : ""}>${esc(k === "donors" ? "donors (most first)" : k)}</option>`).join("")}</select></label></div>
+  return `<h1>Claims</h1><p class="lead">Every catalogued claim (rows) with its rating (verdict${glsI("verdict")} and certainty${glsI("certainty")}, ●●●● = high) and its re-test in each dataset (columns). Ranked by rating. Click a row for its full context and data; click a column header for the dataset.${EXPS.length ? " ◆ marks a claim the authors also checked with another experiment." : ""}</p>
+  <section class="card"><div class="controls">${claimFilterBar(cf, {p: "cf", order: true})}</div>
     ${outLegend()}<div class="note">Outlined square: the claim's own source data.${REGION_SCOPE ? " Each claim is rated in the region(s) it names. Hatched square: a test outside the claim's scope, in a dataset without the claimed region" + (Object.keys(SPT_C).length ? " or in the other species (on the counterpart comparison; genes by one-to-one orthologue, cell states by their curated counterpart)" : "") + ". Those tests are rated apart, per other region" + (Object.keys(SPT_C).length ? " and per model" : "") + " (the tags under each rating), and never change the claim's own rating." : Object.keys(SPT_C).length ? " Hatched square: a test in the other species, on the counterpart comparison (genes by one-to-one orthologue, cell states by their curated counterpart); these tests have their own rating per model, shown under the claim's rating, and never change it." : ""}</div><div id="cmat"></div></section>`;
 };
 function drawMatrix() {
   const el = $("#cmat"); if (!el) return;
-  const q = cf.q.toLowerCase();
-  const list = claimsAbout(c => (!q || `${c.id} ${c.statement} ${c.cell_state} ${c.genes} ${c.subject}`.toLowerCase().includes(q)) && (!cf.theme || split(c.themes).includes(cf.theme)) &&
-    (!cf.cell || split(c.cell_types).includes(cf.cell)) && (!cf.region || split(c.region_groups).includes(cf.region)) && (!cf.tier || (c.verdict || "Untested") === cf.tier) && (!cf.cert || c.certainty === cf.cert) && (!cf.origin || (c.origin || "published") === cf.origin) && (!cf.ds || c.ds === cf.ds) &&
-    (!cf.species || spOfC(c).includes(cf.species)) && gpMatch(c));
+  const list = claimsAbout(claimFilter(cf));
   const [COLS, bands] = orderCols(SPLIT && cf.species ? DSORDER.filter(d => spOfD(DS[d]) === cf.species) : DSORDER);
   const band = bands.length ? `<div></div><div></div>${bands.map(([l, n]) => `<div class="gb" style="grid-column:span ${n}" title="${esc(cf.order)}: ${esc(l)} (${n} dataset${n === 1 ? "" : "s"})">${esc(l)}</div>`).join("")}<div></div>` : "";
   const head = `<div class="mhead" style="--nd:${COLS.length}">${band}<div class="sub" style="padding:4px 8px">${list.length} claims</div><div class="sub" style="padding:4px 8px">rating</div>${COLS.map(d => `<div class="v" data-href="#dataset/${enc(d)}">${esc(d)}</div>`).join("")}<div class="sub" style="padding:4px 8px">statement</div></div>`;
   el.innerHTML = `<div class="matrix">${head}${list.map(c => { const ev = Object.fromEntries((EV_C[c.id] || []).map(e => [e.d, e]));
     for (const e of (SPT_C[c.id] || [])) if (!ev[e.d] || (!SPT_INF(ev[e.d]) && ev[e.d].role === "other_species" && SPT_INF(e))) ev[e.d] = e;
     return `<div class="mrow" style="--nd:${COLS.length}" data-href="#claim/${enc(c.id)}"><div class="s sub">${esc(c.id)}</div><div class="s" style="font-size:11.5px">${ratingBadge(c)}${hasScope(c) ? `<div>${spMini(c)}</div>` : ""}</div>${COLS.map(d => { const e = ev[d], xsp = e && e.role === "other_species", xr = e && REGION_SCOPE && e.role !== "source" && e.rm === "other", xs = xsp || xr;
-      return `<div class="mcell${xs ? " xs" : ""}" style="background-color:${e ? (OUT[e.o] || OUT.not_testable)[1] : "transparent"};${e && e.role === "source" ? "outline:2px solid var(--ink);outline-offset:-1px" : ""}"${e ? attr(tip(d, [(OUT[e.o] || [e.o])[0] + (e.role === "source" ? " · source data" : xsp ? ` · other species, on ${e.con || "the counterpart comparison"}; rated apart` : xr ? ` · other region (${e.reg || "no claimed region here"}); rated apart` : ""), e.z != null ? `z ${f2(e.z)}` : null, e.nc != null ? `${e.nc} vs ${e.nr} units` : null])) : ""}></div>`; }).join("")}<div class="s">${originBadge(c)}${esc(c.statement)}</div></div>`; }).join("")}</div>`;
+      return `<div class="mcell${xs ? " xs" : ""}" style="background-color:${e ? (OUT[e.o] || OUT.not_testable)[1] : "transparent"};${e && e.role === "source" ? "outline:2px solid var(--ink);outline-offset:-1px" : ""}"${e ? attr(tip(d, [(OUT[e.o] || [e.o])[0] + (e.role === "source" ? " · source data" : xsp ? ` · other species, on ${e.con || "the counterpart comparison"}; rated apart` : xr ? ` · other region (${e.reg || "no claimed region here"}); rated apart` : ""), e.z != null ? `z ${f2(e.z)}` : null, e.nc != null ? `${e.nc} vs ${e.nr} units` : null])) : ""}></div>`; }).join("")}<div class="s">${originBadge(c)}${expMark(c)}${esc(c.statement)}</div></div>`; }).join("")}</div>`;
 }
 function bindClaims() {
-  const b = (id, k) => { const e = $("#" + id); if (e) e.addEventListener("input", () => { cf[k] = e.value; drawMatrix(); }); };
-  b("cfq", "q"); b("cft", "theme"); b("cfc", "cell"); b("cfr", "region"); b("cfi", "tier"); b("cfk", "cert"); b("cfo", "origin"); b("cfd", "ds"); b("cfs", "species"); b("cfg", "gp"); b("cfx", "order");
+  bindFilterBar(cf, {p: "cf"}, drawMatrix);
   $("#cfx")?.addEventListener("input", e => { if (GRP_OPTS()[e.target.value]) testState.by = e.target.value; });  // claim pages group their tests the same way
   drawMatrix();
 }
-pages.claim = id => {
+pages.claim = (id, xid) => {
   const c = C[id]; if (!c) return `<div class="empty">Unknown claim ${esc(id)}</div>`;
+  const moved = xid && EXP_ID[xid]?.former_claim_id && location.hash.includes(EXP_ID[xid].former_claim_id) ? EXP_ID[xid] : null;
   const p = P[c.paper] || {}, d = DS[c.ds] || {};
   const ev = (EV_C[id] || []).slice().sort((a, b) => (a.role === "source" ? -1 : 1) - (b.role === "source" ? -1 : 1) || OUTK.indexOf(a.o) - OUTK.indexOf(b.o));
   const zo = e => Math.abs(e.z) * (["reproduced", "direction_only"].includes(e.o) ? 1 : -1);
@@ -77,11 +98,12 @@ pages.claim = id => {
   const rels = D.relations.filter(r => r.a === id || (r.basis === "computed" && r.b === id));
   const withIds = (labels, ids) => split(labels).map((l, i) => `${esc(l)}<span class="oid">${esc(split(ids)[i] || "")}</span>`).join(", ");
   return `<div class="crumb"><a href="#claims">Claims</a> › ${esc(c.id)} · <a href="#graph/claim:${enc(c.id)}">in the graph</a> · ${isF(c) ? `<span class="pill">This study</span> finding · ${esc(c.analysis_date || "")}` : `${esc(p.first_author || c.paper)} ${p.year ? Math.round(p.year) : ""} · ${esc(c.centrality)}`}</div>
-  <h1 style="font-size:24px">${esc(c.statement)}</h1>
+  ${moved ? `<div class="note xmoved">${esc(moved.former_claim_id)} is no longer a claim: it was an experiment, now ${esc(moved.id)}, shown below with the claim it checks.</div>` : ""}
+  <h1 style="font-size:24px">${expMark(c)}${esc(c.statement)}</h1>
   ${c.quote ? `<blockquote>“${esc(c.quote)}” — ${esc(c.location)}${paperHref(c.paper, c.id) && !isF(c) ? ` · <a href="${paperHref(c.paper, c.id)}">read it in the paper →</a>` : ""}</blockquote>` : ""}
   ${isF(c) ? `<div class="sub">Produced by <code>${esc(c.analysis_script)}</code> from <code>${esc(c.analysis_results)}</code>; the evidence is read from that table at every build.${c.notes ? `<br>Note: ${esc(c.notes)}` : ""}</div>` :
     `<div class="sub">${esc(p.title || "")} ${p.doi ? `<a href="https://doi.org/${esc(p.doi)}" target="_blank" rel="noopener">doi:${esc(p.doi)}</a>` : ""}</div>`}
-  ${ratingPanel(c)}${evidenceCard(c)}${scopePanel(c)}
+  ${ratingPanel(c)}${evidenceCard(c)}${expSection(id, xid)}${scopePanel(c)}
   ${bgBox(BG_OF_CLAIM(id), {claim: id})}
   <section class="card"><div class="two"><div><h2>Evidence across datasets</h2><p class="sub">Test statistic in each dataset where the claim could be tested: z, positive = change in the direction the paper claims. Colour = outcome.</p>
     ${tested.length ? forest(dot, {width: 560, labelW: 200, axis: "test z (positive = in the claimed direction)", max: zmax}) : `<div class="empty">Not tested${glsI("untested_categories")}${D.untested?.[id] ? `: ${esc(D.untested[id][1])}${D.untested[id][3] ? `<div class="sub">${esc(D.untested[id][0])}. What would make it testable: ${esc(D.untested[id][3])}</div>` : ""}` : " in the harmonised data."}</div>`}${outLegend()}<div>${strip(id)}</div></div>
