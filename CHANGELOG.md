@@ -1,3 +1,10 @@
+## Unreleased
+
+- **A survey skips an empty DE log instead of stopping** (`oktopy survey`). A dataset whose earlier DE run left an
+  empty (zero-byte or header-only) `de_cache/<dataset>/de_log.tsv` raised `pandas.errors.EmptyDataError` from
+  `de_dataset` and ended the whole survey, losing the results of the datasets that had a usable cache. Such a log
+  is now treated like a missing one: the dataset contributes no DE rows and still counts in composition.
+
 # Changelog
 
 ## 0.11.0 (2026-12-17)
