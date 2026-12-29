@@ -68,6 +68,31 @@ file system all nodes can read; keep the project folder (config, claims, code) i
 | `states` | `true`: claims about subpopulations are tested on state labels (`config/states.toml`, `claims/state_claims.tsv`; [states.md](states.md)). Default false |
 | `designs` | `true`: claims listed in `claims/design_tests.tsv` are tested by a curated design (spatial niches and neighbourhoods, pathology measures, pseudotime, paths between states, gene correlation, ranking, co-expression, presence in one group, classifier; `oktopy.designs`, `claims/CURATED_TESTS.md`). Default false |
 
+### `[survival]`
+
+Only read when `[tests] survival = true`. Survival claims then route to the Cox score test
+(`oktopy.survival`) instead of a group comparison or a correlation along the stage.
+
+```toml
+[tests]
+survival = true
+
+[survival]
+contrast = "survival"        # the contrast code claims carry (config/contexts.toml maps comparison text to it)
+time = "os_time"             # unit-table column: follow-up time, > 0
+event = "os_event"           # unit-table column: 1 = event, 0 = censored
+event_values = ["deceased"]  # optional: strings in `event` that count as an event, for a text column
+label = "overall survival"   # what the test is called in the result
+```
+
+Both columns must reach the unit table, so a dataset's loader has to carry them through harmonisation. A
+dataset without them is not a failure: the claim is simply not testable there, and says so.
+
+Why this is a test of its own rather than a correlation: survival is time-to-event with censoring. A donor
+still alive at last follow-up has a time that is a lower bound, not a measurement. Correlating a score with
+follow-up time treats those bounds as observations, which produces a confident wrong answer instead of no
+answer. For a two-group covariate the score test is exactly the log-rank test.
+
 ### `[rating]`
 | key | meaning |
 |---|---|

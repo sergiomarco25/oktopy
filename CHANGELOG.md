@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.12.0 (2026-12-29)
+
+- **Survival claims get a test instead of a wrong answer** (`oktopy.survival`, opt-in: `[tests] survival = true`
+  plus a `[survival]` block naming the unit-table columns). A claim that a signature or a cell type's share
+  tracks overall or progression-free survival used to land on `pathology_correlation`, which correlates a
+  per-donor score with a continuous covariate. Survival is not a continuous covariate: it is time-to-event with
+  censoring, and a donor still alive at last follow-up has a time that is a lower bound, not a measurement.
+  Correlating a score against follow-up time treats those bounds as observations, so it returns a confident
+  wrong answer rather than no answer — the one failure mode worse than an untested claim. The new path runs the
+  Cox proportional-hazards score test (Breslow ties) on the donor signature score, or on a class's centred
+  log-ratio share. It needs only numpy and scipy, so it adds no dependency, and for a two-group covariate it is
+  exactly the log-rank test — `tests/test_survival.py` checks it against `scipy.stats.logrank` on censored data.
+  - **Sign convention follows the claim, not the hazard**: positive means LONGER survival, so a claim written
+    "along overall survival" with `associated_pos` keeps its direction. The hazard's sign is the opposite, and
+    getting this backwards would flip every outcome claim in a field, so it is stated in the result's `test`
+    string as well as the docs.
+  - **It declines rather than guesses.** No result when the dataset's unit table lacks the two columns (the
+    usual reason a survival claim is not testable somewhere), when fewer than 10 donors or 5 events remain, or
+    when the covariate does not vary within the risk sets. A Cox test on a handful of events is noise, and the
+    thresholds are named constants rather than numbers buried in a condition.
+  - **Off by default and unreachable when off**: without `[tests] survival` the contrast code is `None`, so no
+    claim can route to the new branches. Every other field's output is unchanged by construction, not by
+    comparison. Existing projects need no edit.
+
+  Motivated by the DLBCL field, where 44 of 351 claims across eight of nine papers are survival associations —
+  the single largest group of claims that no template could honestly test.
+
 ## 0.11.0 (2026-12-17)
 
 - **The drug-candidate score stops saturating** (`oktopy repurpose`). An item of a disease-vs-control expression

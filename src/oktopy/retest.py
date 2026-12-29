@@ -55,6 +55,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from oktopy.survival import SURVIVAL_MIN_DONORS, SURVIVAL_MIN_EVENTS, cox_score_test, survival_values
+
 from oktopy import config as cfg
 from oktopy.contrasts import STAGE, stage_value, unit_groups
 
@@ -89,6 +91,14 @@ LANDSCAPE_ON = bool(TESTS.get("landscape", False))
 SHARE_STAGE_ON = bool(TESTS.get("share_along_stage", False))
 STAGE_CONTRAST = str(STAGE.get("contrast", "stage"))
 STAGE_LABEL = str(STAGE.get("label", "stage"))
+# [tests] survival = true, with a [survival] block naming the unit-table columns: claims whose contrast is the
+# survival code are tested with the Cox score test (oktopy.survival) instead of a group comparison or a
+# correlation along the stage. Off by default, and with it off nothing below changes: the contrast code is
+# None, so no claim can match it. Survival is time-to-event with censoring, so a correlation against
+# follow-up time would be wrong rather than merely weak; see oktopy/survival.py.
+SURVIVAL_SPEC = cfg.CONFIG.get("survival", {}) if bool(TESTS.get("survival", False)) else {}
+SURVIVAL_CONTRAST = str(SURVIVAL_SPEC.get("contrast", "survival")) if SURVIVAL_SPEC else None
+SURVIVAL_LABEL = str(SURVIVAL_SPEC.get("label", "overall survival")) if SURVIVAL_SPEC else "overall survival"
 N_PERM = 2000
 RNG = np.random.default_rng(0)
 
@@ -233,6 +243,16 @@ def composition_test(dataset, regions, classes, contrast, expected, units=None, 
             if cls not in clr:
                 continue
             u = meta.index[meta.region.astype(str).eq(reg)]
+            if SURVIVAL_CONTRAST and contrast == SURVIVAL_CONTRAST:
+                sv = survival_values(meta.loc[u], SURVIVAL_SPEC)
+                if sv is None or len(sv) < SURVIVAL_MIN_DONORS or sv.event.sum() < SURVIVAL_MIN_EVENTS:
+                    continue
+                z, p, n_ev, n = cox_score_test(sv.time, sv.event, clr.loc[sv.index, cls])
+                if not np.isfinite(z):
+                    continue
+                rows.append({"region": reg, "cell_class": cls, "z": z, "p": p, "effect": z,
+                             "n_case": n, "n_ref": 0})
+                continue
             if contrast == STAGE_CONTRAST:
                 b = stage_value(meta.loc[u]).dropna()
                 if len(b) < 6 or b.nunique() < 3:
@@ -419,6 +439,15 @@ def donor_score_test(dataset, region, cls, contrast, genes_dir, ut=None):
     if len(hit) < MIN_SCORE_GENES:
         return None
     score = zt.loc[list(hit)].mul(pd.Series(hit), axis=0).mean(0)
+    if SURVIVAL_CONTRAST and contrast == SURVIVAL_CONTRAST:
+        sv = survival_values(ut.loc[score.index], SURVIVAL_SPEC)
+        if sv is None or len(sv) < SURVIVAL_MIN_DONORS or sv.event.sum() < SURVIVAL_MIN_EVENTS:
+            return None
+        z, p, n_ev, n = cox_score_test(sv.time, sv.event, score.loc[sv.index])
+        if not np.isfinite(z):
+            return None
+        return {"z": z, "p": p, "effect": z, "n_case": n, "n_ref": 0, "n_genes": len(hit),
+                "test": f"donor score ~ {SURVIVAL_LABEL} (Cox score test, {n_ev} events; + = longer survival)"}
     if contrast == STAGE_CONTRAST:
         b = stage_value(ut.loc[score.index]).dropna()
         if len(b) < 6 or b.nunique() < 3:
