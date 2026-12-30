@@ -44,6 +44,25 @@ file system all nodes can read; keep the project folder (config, claims, code) i
 | `loaders` | the package holding one loader module per dataset (default `<package>.build`) |
 | `datasets` | the datasets `oktopy run` and the Snakefile build and test |
 | `default_mem_gb`, `mem_gb` | memory of per-dataset cluster jobs (Snakefile), default and per dataset |
+| `bulk` | datasets of whole-sample RNA (opt-in, 0.13.0; default none): one row per sample, not cells. See below |
+
+#### Bulk datasets (`[pipeline] bulk`)
+```toml
+[pipeline]
+bulk = ["goya_553"]
+```
+A bulk loader returns one row per sample with raw integer counts, and maps its one author label to a class
+(`AUTHOR_TO_CLASS = {"bulk tissue": "All"}`; harmonise stops without it). For these datasets:
+- harmonise skips the marker label check (a sample's marker scores mix every cell type) and keeps every sample as a
+  unit (no floor of 10 cells; replicate libraries of one donor and region are summed);
+- the pseudobulk export writes only the whole-sample block, `ALL`;
+- re-tests: claims that need cells are not testable, with the reason (cell-type composition, comparisons within the
+  biopsy, subpopulation labels, which cell type changes most, communication without genes); every other claim is
+  tested on the whole sample. Survival claims reach the Cox score test as in single-cell data;
+- a gene-based claim about named cell types tested on the whole sample is a proxy: its row carries
+  `bulk_proxy = "cell type"` and the note "bulk sample stands in for ...", and the rating counts it as indirect
+  evidence ("bulk sample for a cell type"), like a test in another region.
+Microarray data are not counts and stay out (harmonise stops on non-integer values).
 
 ### `[claims]`
 | key | meaning |

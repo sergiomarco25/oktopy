@@ -436,10 +436,13 @@ def donor_score_test(dataset, region, cls, contrast, genes_dir, ut=None):
         m = map_gene(g, up)
         if m is not None:
             hit[m] = sgn if sgn != 0 else 1
-    if len(hit) < MIN_SCORE_GENES:
+    survival = bool(SURVIVAL_CONTRAST) and contrast == SURVIVAL_CONTRAST
+    # one gene is enough for survival: a Cox test on one gene's expression is well calibrated, and survival has no
+    # competitive single-gene fallback (the MIN_SCORE_GENES floor exists because that fallback was liberal)
+    if len(hit) < (1 if survival else MIN_SCORE_GENES):
         return None
     score = zt.loc[list(hit)].mul(pd.Series(hit), axis=0).mean(0)
-    if SURVIVAL_CONTRAST and contrast == SURVIVAL_CONTRAST:
+    if survival:
         sv = survival_values(ut.loc[score.index], SURVIVAL_SPEC)
         if sv is None or len(sv) < SURVIVAL_MIN_DONORS or sv.event.sum() < SURVIVAL_MIN_EVENTS:
             return None
@@ -470,7 +473,12 @@ def donor_score_test(dataset, region, cls, contrast, genes_dir, ut=None):
 def gene_level_test(dataset, regions, classes, contrast, genes_dir):
     """Per region x class: donor-level signature-score test for sets of >= MIN_SCORE_GENES genes (primary);
     edgeR FDR for single genes; the gene-permutation set test only for sets below MIN_SCORE_GENES (none by default).
-    Concordance and share of genes significant in the claimed direction are always reported from the edgeR table."""
+    Concordance and share of genes significant in the claimed direction are always reported from the edgeR table.
+
+    Survival ([tests] survival, 0.13.0): no edgeR fit exists for it (it is not a group contrast), so the claim goes
+    straight to the donor score's Cox test. Before 0.13.0 the missing fit skipped every gene-based survival claim."""
+    if SURVIVAL_CONTRAST and contrast == SURVIVAL_CONTRAST:
+        return _survival_gene_test(dataset, regions, classes, contrast, genes_dir)
     rows = []
     for reg in regions:
         for cls in classes:
@@ -514,6 +522,18 @@ def gene_level_by_class(dataset, regions, classes, contrast, sig, claim_sign, pe
         if len(rows):
             parts.append(gene_level_test(dataset, regions, [cls], contrast, expected_signs(rows, claim_sign)))
     return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
+
+
+def _survival_gene_test(dataset, regions, classes, contrast, genes_dir):
+    """gene_level_test for the survival contrast: the donor score's Cox test per region x class (no edgeR table)."""
+    rows = []
+    for reg in regions:
+        for cls in classes:
+            ds = donor_score_test(dataset, reg, cls, contrast, genes_dir)
+            if ds is not None:
+                rows.append({**{k: ds[k] for k in ("z", "p", "effect", "test", "n_case", "n_ref", "n_genes")},
+                             "region": reg, "cell_class": cls})
+    return pd.DataFrame(rows)
 
 
 def expected_signs(sig, claim_sign):
@@ -807,7 +827,10 @@ def test_claim(ctx, dataset, sigs, claim=None):
 
     "No difference" claims (contexts.null_claim): reproduced if the test is not significant (p >= 0.05), contradicted
     if it is (equivalence-style rule; lenient where data are underpowered, as reported)."""
-    res = _test_claim(ctx, dataset, sigs, claim)
+    if cfg.is_bulk(dataset):
+        res = _bulk_test_claim(ctx, dataset, sigs, claim)
+    else:
+        res = _test_claim(ctx, dataset, sigs, claim)
     if str(getattr(ctx, "null_claim", False)).lower() == "true":
         for r in res:
             if r.get("outcome") not in (None, "not_testable") and pd.notna(r.get("p")):
@@ -816,8 +839,59 @@ def test_claim(ctx, dataset, sigs, claim=None):
     return res
 
 
-def _test_claim(ctx, dataset, sigs, claim=None):
-    if DESIGNS_ON:  # [tests] designs: claims listed in claims/design_tests.tsv for this dataset (oktopy.designs)
+# [pipeline] bulk: datasets of whole-sample RNA (oktopy.config.is_bulk). A sample holds every cell type of the biopsy,
+# so what needs cells is not testable there: shares of cell types, comparisons of cells inside one biopsy, subpopulation
+# labels, which cell type changes most, communication between cell types. Gene-based claims are tested on the whole
+# sample (class "ALL"); for a claim about named cell types that is a proxy, marked bulk_proxy = "cell type" so the
+# rating counts it as indirect evidence. Survival claims reach the Cox score test as in single-cell data.
+BULK_NOT_TESTABLE = {
+    "composition_donor": "bulk sample: no cell-type composition (one sample per biopsy, no cells to count)",
+    "within": "bulk sample: no cells inside the biopsy to compare",
+    "labels": "bulk sample: no cells carry the subpopulation labels",
+    "landscape": "bulk sample: no per-cell-type DE to rank",
+    "communication": "bulk sample: no cell types to pair as sender and receiver",
+}
+
+
+def _bulk_test_claim(ctx, dataset, sigs, claim=None):
+    """_test_claim for a bulk dataset: the cell-level tests are not testable, the rest run on the whole sample."""
+    cid = str(getattr(ctx, "claim_id", ""))
+    tmpl, con = str(ctx.test_template), str(ctx.contrast)
+
+    def nt(key):
+        return [{"template_used": tmpl, "outcome": "not_testable", "note": BULK_NOT_TESTABLE[key]}]
+    if con == "within":
+        return nt("within")
+    if tmpl == "composition_donor" and (sigs is None or sigs.empty or not str(ctx.cell_state).strip()):
+        return nt("composition_donor")
+    if state_labels().claim_id.eq(cid).any():
+        return nt("labels")
+    if LANDSCAPE_ON:
+        from oktopy import landscape
+        if cid in landscape.specs():
+            return nt("landscape")
+    if tmpl == "communication_liana" and (sigs is None or sigs.empty):
+        return nt("communication")
+    named = [c for c in str(ctx.cell_classes).split(";") if c and c not in ("ALL", "All")]
+    if hasattr(ctx, "_replace"):  # a row of contexts.tsv (itertuples)
+        whole = ctx._replace(cell_classes="ALL")
+    else:
+        import copy
+        whole = copy.copy(ctx)
+        whole.cell_classes = "ALL"
+    res = _test_claim(whole, dataset, sigs, claim, cell_level=False)
+    if named:
+        for r in res:
+            if r.get("outcome") not in (None, "not_testable"):
+                r["bulk_proxy"] = "cell type"
+                r["note"] = (f"bulk sample stands in for {', '.join(named)}"
+                             + (f"; {r['note']}" if r.get("note") else ""))
+    return res
+
+
+def _test_claim(ctx, dataset, sigs, claim=None, cell_level=True):
+    """cell_level False (bulk datasets): skip the cell-level modules (designs, states), whose tests need cells."""
+    if DESIGNS_ON and cell_level:  # [tests] designs: claims listed in claims/design_tests.tsv for this dataset (oktopy.designs)
         from oktopy import designs
         res = designs.design_test(ctx, dataset, sigs)
         if res is not None:
@@ -839,7 +913,7 @@ def _test_claim(ctx, dataset, sigs, claim=None):
     if len(mine) and not len(lab) and mine.other_datasets.str.strip().eq("none").any():
         return [{"template_used": "composition_labels", "outcome": "not_testable",
                  "note": f"the state's labels exist only in {';'.join(mine.dataset)} (claims/state_labels.tsv)"}]
-    if STATES_ON:  # [tests] states: claims about a subpopulation (oktopy.states); None = no state, the usual test
+    if STATES_ON and cell_level:  # [tests] states: claims about a subpopulation (oktopy.states); None = no state, the usual test
         from oktopy import states
         res = states.state_test(ctx, dataset, sigs)
         if res is not None:

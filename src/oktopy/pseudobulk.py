@@ -92,12 +92,16 @@ def export(ds):
         sel = meta.region.astype(str).values == reg
         sa = sel & (meta.n_cells_ALL.values > 0)  # units with no unsorted nuclei have no "ALL"
         blocks = [("ALL", allX[sa], units[sa], meta.n_cells_ALL.values[sa])] if tissue else []
-        for cls in sorted(pb.obs.cell_class.astype(str).unique()):
+        if cfg.is_bulk(ds):  # [pipeline] bulk: the sample is the tissue; no per-class or state blocks exist
+            classes_here = []
+        else:
+            classes_here = sorted(pb.obs.cell_class.astype(str).unique())
+        for cls in classes_here:
             m = (pb.obs.region.astype(str).values == reg) & (pb.obs.cell_class.astype(str).values == cls) & \
                 (pb.obs.n_cells.values >= MIN_CELLS)
             if m.sum() >= 4:
                 blocks.append((cls, pb.X[np.where(m)[0]], pb.obs.unit.values[m], pb.obs.n_cells.values[m]))
-        blocks += state_blocks(ds, reg, set(units))
+        blocks += [] if cfg.is_bulk(ds) else state_blocks(ds, reg, set(units))
         for cls, X, u, n in blocks:
             X = sp.csr_matrix(X)
             expressed = np.asarray((X > 0).sum(0)).ravel() >= 3

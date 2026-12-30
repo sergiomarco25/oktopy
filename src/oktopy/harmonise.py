@@ -210,6 +210,9 @@ def finalise(a, dataset, author_to_class):
     bad = set(a.obs.disease.dropna().astype(str)) - DISEASES
     assert not bad, f"{dataset}: diseases not in vocabulary: {bad}"
 
+    if cfg.is_bulk(dataset):  # [pipeline] bulk: a row is a whole sample; marker clustering of samples means nothing
+        assert author_to_class, (f"{dataset} is bulk ([pipeline] bulk): its loader must map its one author label to a "
+                                 "class in AUTHOR_TO_CLASS (e.g. {'bulk tissue': 'All'})")
     if author_to_class:
         a.obs["cell_class"] = a.obs.author_cell_type.astype(str).map(author_to_class).fillna(UNKNOWN)
         missing = set(a.obs.author_cell_type.astype(str)) - set(author_to_class)
@@ -230,18 +233,26 @@ def finalise(a, dataset, author_to_class):
 
 
 def write_derived(a, dataset):
-    """Label check, donor table and pseudobulk for a finished cell-level object."""
-    chk = label_check(a)
+    """Label check, donor table and pseudobulk for a finished cell-level object.
+
+    A bulk dataset ([pipeline] bulk) has no label check (a sample is not a cell: its marker scores mix every cell type)
+    and no floor of 10 cells per unit (each unit is one sample, or the sum of its replicate libraries)."""
+    bulk = cfg.is_bulk(dataset)
+    chk = pd.DataFrame(columns=["author_cell_type", "cell_class", "n_cells_checked", "agree", "agree_lineage",
+                                "marker_majority"]) if bulk else label_check(a)
     chk.to_csv(OUT / f"{dataset}_label_check.tsv", sep="\t", index=False)
     unit = a.obs.groupby(["donor", "region"], observed=True)
     donors = unit[DONOR_COLS].first().join(pd.crosstab([a.obs.donor, a.obs.region], a.obs.cell_class)).reset_index()
     donors.insert(0, "dataset", dataset)
     donors.to_csv(OUT / f"{dataset}_donors.tsv", sep="\t", index=False)
-    pseudobulk(a).write_h5ad(OUT / "pseudobulk" / f"{dataset}.h5ad", compression="gzip")
+    pseudobulk(a, min_cells=1 if bulk else 10).write_h5ad(OUT / "pseudobulk" / f"{dataset}.h5ad", compression="gzip")
     print(f"{dataset}: {a.n_obs} cells, {a.n_vars} genes, {a.obs.donor.nunique()} donors, "
           f"{len(donors)} donor x region units")
     print(donors.groupby(["region", "disease"], observed=True).donor.nunique().to_string())
     print(a.obs.cell_class.value_counts().to_string())
+    if bulk:
+        print("bulk dataset ([pipeline] bulk): no marker label check; one unit per sample")
+        return
     w = chk.n_cells_checked / chk.n_cells_checked.sum()
     print("label agreement (cell-weighted): class", round((chk.agree * w).sum(), 3),
           "lineage", round((chk.agree_lineage * w).sum(), 3))

@@ -122,3 +122,27 @@ def test_off_by_default_so_other_fields_are_untouched():
         assert retest.SURVIVAL_SPEC == {}
     else:                                   # a project that switched it on must also name the columns
         assert retest.SURVIVAL_SPEC.get("time") and retest.SURVIVAL_SPEC.get("event")
+
+
+def test_gene_claims_reach_the_cox_test_without_an_edger_fit(monkeypatch):
+    """0.13.0 fix: survival is not a group contrast, so no edgeR table exists for it; gene_level_test used to skip
+    the claim there, and no gene-based survival claim was ever tested. Now it goes to the donor score's Cox test,
+    and one gene is enough."""
+    from oktopy import retest
+    rng = np.random.default_rng(3)
+    n = 120
+    units = [f"d{i}|R" for i in range(n)]
+    expr = rng.normal(size=n)
+    time = rng.exponential(np.exp(expr))  # higher expression -> longer survival
+    event = (rng.random(n) < 0.7).astype(int)
+    zt = pd.DataFrame([expr, rng.normal(size=n)], index=["SPARC", "OTHER"], columns=units)
+    ut = pd.DataFrame({"os_days": time, "os_event": event}, index=units)
+    monkeypatch.setattr(retest, "SURVIVAL_CONTRAST", "survival")
+    monkeypatch.setattr(retest, "SURVIVAL_SPEC", {"time": "os_days", "event": "os_event"})
+    monkeypatch.setattr(retest, "unit_logcpm_z", lambda ds, reg, cls: zt)
+    monkeypatch.setattr(retest, "unit_table", lambda ds: ut)
+    monkeypatch.setattr(retest, "de_table", lambda *a: pytest.fail("survival must not need an edgeR table"))
+    df = retest.gene_level_test("ds", ["R"], ["ALL"], "survival", {"SPARC": 1})
+    assert len(df) == 1 and df.z.iloc[0] > 3 and df.n_genes.iloc[0] == 1  # longer survival, as claimed
+    df = retest.gene_level_test("ds", ["R"], ["ALL"], "survival", {"SPARC": -1})  # claimed shorter: opposite sign
+    assert df.z.iloc[0] < -3

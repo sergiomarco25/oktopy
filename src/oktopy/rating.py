@@ -333,6 +333,8 @@ def rate_claim(c, t, cohort_of, cov):
             f.append("partial proxy for the state")
         if r.template_used == "composition_clr" and r.dataset in ENRICHED_SORT:
             f.append("sorted nuclei")
+        if str(r.get("bulk_proxy", "")) == "cell type":  # [pipeline] bulk: the whole sample for a named cell type
+            f.append("bulk sample for a cell type")
         if str(r.get("state_source", "")) == "transferred":  # [tests] states: labels from another dataset's authors
             f.append("transferred state labels")
         if str(r.get("state_source", "")) == "markers":  # [tests] states, 0.9.0: cells gated on the state's markers

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.13.0 (2026-12-30)
+
+- **Bulk datasets** (opt-in: `[pipeline] bulk = ["dataset", ...]`). The engine assumed cells: harmonise ran a
+  per-cell marker label check, and the pseudobulk step dropped every donor x region x class unit with fewer than
+  10 cells. A bulk sample is one row, so a bulk dataset either crashed in the label check or, past it, lost every
+  sample (0 of 553 in the GOYA DLBCL trial cohort). Listed bulk datasets now skip the label check, keep each
+  sample as a unit, and export only the whole-sample block `ALL`. Claims that need cells are not testable there,
+  each with its reason; gene-based claims run on the whole sample, and when the claim names cell types the test
+  is marked `bulk_proxy = "cell type"` and the rating counts it as indirect evidence. Survival claims (0.12.0)
+  run on bulk unchanged. Off by default: with no `[pipeline] bulk`, `config.BULK` is empty and no line of the
+  new code runs, so every existing field's outputs are unchanged. The store keeps the `bulk_proxy` column only
+  when a test wrote it. Microarray intensities are still refused (not counts).
+- **Fix: gene-based survival claims were never tested (0.12.0).** `gene_level_test` runs a claim only where an
+  edgeR fit exists for its contrast. Survival is not a group contrast and has no edgeR fit, so every gene-based
+  survival claim was skipped before reaching the Cox test, and reported "no region/class/contrast with enough
+  units or genes". Only composition claims reached it. The 0.12.0 tests checked the Cox test and the switch, not
+  this route. Survival claims now go straight to the donor score's Cox test, and one gene is enough (a Cox test on
+  one gene's expression is well calibrated; the two-gene floor exists for the competitive fallback survival does
+  not use). A new test runs a claim through `gene_level_test` with no edgeR table.
+
 ## 0.12.0 (2026-12-29)
 
 - **Survival claims get a test instead of a wrong answer** (`oktopy.survival`, opt-in: `[tests] survival = true`

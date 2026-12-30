@@ -121,6 +121,14 @@ STORE_DB = RESULTS / "store" / "claim_store.sqlite"
 
 # Pipeline settings (workflow/Snakefile): datasets, memory, contrasts.
 PIPELINE = CONFIG.get("pipeline", {})
+# Bulk datasets ([pipeline] bulk = ["dataset", ...]): one row per sample, the whole biopsy, not cells or nuclei. Empty by
+# default, and then nothing changes anywhere: every dataset is single-cell. See docs/config.md ([pipeline] bulk).
+BULK = frozenset(str(x) for x in PIPELINE.get("bulk", []) or [])
+
+
+def is_bulk(dataset) -> bool:
+    """Whether a dataset is bulk ([pipeline] bulk): one sample per row, so no cell classes, composition or cells."""
+    return str(dataset) in BULK
 DATASETS = list(PIPELINE.get("datasets", []))
 
 
