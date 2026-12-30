@@ -256,9 +256,12 @@ def fname(cls):
 def de_dataset(de_root, ds, contrasts, o):
     """The DE cache of one dataset for the surveyed contrasts: gene, logFC, p, padj, region, cell_class, w."""
     log = Path(de_root) / ds / "de_log.tsv"
-    if not log.exists():
+    if not log.exists() or log.stat().st_size == 0:
         return pd.DataFrame()
-    lg = pd.read_csv(log, sep="\t")
+    try:
+        lg = pd.read_csv(log, sep="\t")
+    except pd.errors.EmptyDataError:
+        return pd.DataFrame()
     parts = []
     for r in lg[lg.contrast.isin(contrasts)].itertuples():
         cls = str(r.cell_class)
